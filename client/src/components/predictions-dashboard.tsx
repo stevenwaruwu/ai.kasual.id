@@ -799,22 +799,59 @@ export function PredictionsDashboard() {
                 ({format(new Date(), 'EEEE, d MMM, HH:mm')})
               </span>
               <span>, you have </span>
-              <span className="font-bold text-blue-600 dark:text-blue-400">{orderStats.currentOrders}</span>
-              <span> orders, with </span>
-              <span className="font-bold text-orange-600 dark:text-orange-400">{dashboardOrders?.summary.pendingOrders || 0}</span>
-              <span> pending orders and </span>
-              <span className="font-bold text-red-600 dark:text-red-400">{orderStats.noStockOrders}</span>
-              <span> orders with no stock.</span>
+              <button 
+                onClick={() => setActiveTab('dashboard')}
+                className="font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                {orderStats.currentOrders} orders
+              </button>
+              <span>, with </span>
+              <button 
+                onClick={() => {
+                  setActiveTab('dashboard');
+                  setOrderStatusFilter('pending');
+                }}
+                className="font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+              >
+                {dashboardOrders?.summary.pendingOrders || 0} pending orders
+              </button>
+              <span> and </span>
+              <button 
+                onClick={() => {
+                  setActiveTab('dashboard');
+                  setOrderAvailabilityFilter('no_stock');
+                }}
+                className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+              >
+                {orderStats.noStockOrders} orders with no stock
+              </button>
+              <span>.</span>
             </p>
             
             {/* Stock Analysis */}
             <p>
               <span>Based on your data on </span>
-              <span className="font-medium text-orange-600 dark:text-orange-400">WIP</span>
+              <button 
+                onClick={() => setActiveTab('inventory')}
+                className="font-medium text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+              >
+                WIP
+              </button>
               <span> and </span>
-              <span className="font-medium text-green-600 dark:text-green-400">Shelf</span>
+              <button 
+                onClick={() => setActiveTab('shelf')}
+                className="font-medium text-green-600 dark:text-green-400 hover:underline cursor-pointer"
+              >
+                Shelf
+              </button>
               <span>, looking at your current orders you have </span>
-              <span className="font-bold text-red-600 dark:text-red-400">
+              <button 
+                onClick={() => {
+                  setActiveTab('shelf');
+                  setShelfRestockFilter(true);
+                }}
+                className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+              >
                 {(() => {
                   if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) return 0;
                   const productsWithNoStock = new Set<string>();
@@ -834,9 +871,9 @@ export function PredictionsDashboard() {
                     });
                   });
                   return productsWithNoStock.size;
-                })()}
-              </span>
-              <span> products that have no stocks on both WIP and Shelf.</span>
+                })()} products
+              </button>
+              <span> that have no stocks on both WIP and Shelf.</span>
             </p>
             
             {/* Restock Recommendations */}
@@ -887,13 +924,37 @@ export function PredictionsDashboard() {
                 
                 return (
                   <>
-                    <span className="font-bold text-purple-600 dark:text-purple-400">{totalQty}</span>
-                    <span> quantity for </span>
-                    <span className="font-bold text-purple-600 dark:text-purple-400">{productCount}</span>
-                    <span> products: </span>
+                    <button 
+                      onClick={() => {
+                        setActiveTab('shelf');
+                        setShelfRestockFilter(true);
+                      }}
+                      className="font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+                    >
+                      {totalQty} quantity
+                    </button>
+                    <span> for </span>
+                    <button 
+                      onClick={() => {
+                        setActiveTab('shelf');
+                        setShelfRestockFilter(true);
+                      }}
+                      className="font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+                    >
+                      {productCount} products
+                    </button>
+                    <span>: </span>
                     {sortedNeeds.map((item, idx) => (
                       <span key={idx}>
-                        <span className="font-medium">{item.product}</span>
+                        <button 
+                          onClick={() => {
+                            setActiveTab('shelf');
+                            setShelfSearchQuery(item.product);
+                          }}
+                          className="font-medium hover:underline cursor-pointer"
+                        >
+                          {item.product}
+                        </button>
                         <span className="text-gray-500"> ({item.size})</span>
                         <span className="text-purple-600 dark:text-purple-400"> ×{item.qty}</span>
                         {idx < sortedNeeds.length - 1 && <span>, </span>}
