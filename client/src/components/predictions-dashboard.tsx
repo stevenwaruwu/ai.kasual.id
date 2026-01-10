@@ -1328,92 +1328,215 @@ export function PredictionsDashboard() {
         </TabsContent>
 
         <TabsContent value="shelf" className="space-y-4 mt-4">
-          {/* Shelf Inventory - Full Width */}
-          <Card className="p-4">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <Layers className="w-5 h-5 text-green-600 dark:text-green-400" />
+          {/* Shelf Summary Cards */}
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="p-3 sm:p-4">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-lg shrink-0">
+                  <ArrowDownToLine className="w-5 h-5 text-green-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl sm:text-2xl font-bold text-green-600">{stockMovementStats?.totalInbound || 0}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Inbound</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">Shelf Inventory</h3>
-                <p className="text-xs text-gray-500">
-                  {shelfData?.summary.totalItems || 0} items | {shelfData?.summary.totalQuantity || 0} units
-                </p>
-              </div>
-            </div>
+            </Card>
 
-            <div className="relative mb-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                placeholder="Search by name or SKU..."
-                value={shelfSearchQuery}
-                onChange={(e) => setShelfSearchQuery(e.target.value)}
-                className="pl-9 pr-8 h-9 text-sm"
-              />
-              {shelfSearchQuery && (
-                <button
-                  onClick={() => setShelfSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <Card className="p-3 sm:p-4">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-lg shrink-0">
+                  <ArrowUpFromLine className="w-5 h-5 text-red-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl sm:text-2xl font-bold text-red-600">{stockMovementStats?.totalOutbound || 0}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Outbound</p>
+                </div>
+              </div>
+            </Card>
 
-            {shelfLoading ? (
-              <div className="h-32 flex items-center justify-center">
-                <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
+            <Card 
+              className="p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow hover:ring-2 hover:ring-orange-200 dark:hover:ring-orange-800"
+              onClick={() => setActiveTab("restock")}
+            >
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-lg shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-orange-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl sm:text-2xl font-bold text-orange-600">
+                    {productRestockData.filter(p => p.totalRestockQty > 0 || p.priority === 'critical' || p.priority === 'low').length}
+                  </p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Need Restock</p>
+                </div>
               </div>
-            ) : !shelfData?.items.length ? (
-              <div className="h-32 flex flex-col items-center justify-center text-gray-500">
-                <Layers className="w-10 h-10 mb-2 text-gray-300" />
-                <p className="text-sm">No items on shelf</p>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[500px] overflow-y-auto">
-                {shelfData.items
-                  .filter(item => {
+            </Card>
+          </div>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Input
+              placeholder="Search products..."
+              value={shelfSearchQuery}
+              onChange={(e) => setShelfSearchQuery(e.target.value)}
+              className="pl-9 pr-8 h-9 text-sm"
+            />
+            {shelfSearchQuery && (
+              <button
+                onClick={() => setShelfSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Product Cards with Sizes */}
+          {shelfLoading ? (
+            <Card className="p-8 text-center">
+              <RefreshCw className="w-12 h-12 mx-auto text-gray-400 mb-4 animate-spin" />
+              <p className="text-gray-600 dark:text-gray-400">Loading shelf inventory...</p>
+            </Card>
+          ) : !shelfData?.items.length ? (
+            <Card className="p-8 text-center">
+              <Layers className="w-12 h-12 mx-auto text-gray-400 mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                No Items on Shelf
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Products will appear here when they're ready for sale
+              </p>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {(() => {
+                // Group shelf items by productId
+                const productGroups = shelfData.items.reduce((acc, item) => {
+                  if (!acc[item.productId]) {
+                    acc[item.productId] = {
+                      productId: item.productId,
+                      productName: item.productName,
+                      thumbnailUrl: item.thumbnailUrl,
+                      sizes: [],
+                      totalStock: 0
+                    };
+                  }
+                  acc[item.productId].sizes.push({
+                    size: item.size,
+                    sku: item.sku,
+                    quantity: item.quantity,
+                    location: item.location
+                  });
+                  acc[item.productId].totalStock += item.quantity;
+                  return acc;
+                }, {} as Record<number, { productId: number; productName: string; thumbnailUrl: string | null; sizes: { size: string; sku: string; quantity: number; location: string | null }[]; totalStock: number }>);
+
+                return Object.values(productGroups)
+                  .filter(product => {
                     if (!shelfSearchQuery) return true;
                     const query = shelfSearchQuery.toLowerCase();
-                    return item.productName.toLowerCase().includes(query) || 
-                           item.sku.toLowerCase().includes(query);
+                    return product.productName.toLowerCase().includes(query) ||
+                           product.sizes.some(s => s.sku.toLowerCase().includes(query));
                   })
-                  .map((item) => (
-                  <div 
-                    key={item.id}
-                    className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
-                  >
-                    {item.thumbnailUrl ? (
-                      <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
-                    ) : (
-                      <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                        <Package className="w-5 h-5 text-gray-400" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
-                      <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-green-600">{item.quantity}</p>
-                      {item.location && (
-                        <p className="text-xs text-gray-400">{item.location}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                {shelfSearchQuery && shelfData.items.filter(item => {
-                  const query = shelfSearchQuery.toLowerCase();
-                  return item.productName.toLowerCase().includes(query) || 
-                         item.sku.toLowerCase().includes(query);
-                }).length === 0 && (
-                  <div className="p-4 text-center text-gray-500 text-sm">
-                    No items match your search
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
+                  .map((product) => {
+                    // Find restock data for this product
+                    const restockInfo = productRestockData.find(r => r.productId === product.productId);
+                    const needsRestock = restockInfo && (restockInfo.totalRestockQty > 0 || restockInfo.priority === 'critical' || restockInfo.priority === 'low');
+
+                    return (
+                      <Card 
+                        key={product.productId}
+                        className="p-4 hover:shadow-md transition-shadow"
+                      >
+                        <div className="flex items-start gap-4">
+                          {product.thumbnailUrl ? (
+                            <img 
+                              src={product.thumbnailUrl} 
+                              alt={product.productName}
+                              className="w-16 h-16 rounded-lg object-cover shrink-0"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
+                              <Package className="w-8 h-8 text-gray-400" />
+                            </div>
+                          )}
+                          
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="font-semibold text-gray-900 dark:text-white text-lg">
+                                  {product.productName}
+                                </h4>
+                                <Badge variant="outline" className="border-green-500 text-green-600">
+                                  {product.totalStock} units
+                                </Badge>
+                                {needsRestock && (
+                                  <Badge variant="destructive">
+                                    <AlertTriangle className="w-3 h-3 mr-1" />
+                                    Needs Restock
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-5 gap-2">
+                              {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
+                                const sizeData = product.sizes.find(s => s.size === size);
+                                const restockSizeData = restockInfo?.sizes.find(s => s.size === size);
+                                return (
+                                  <div 
+                                    key={size}
+                                    className={`rounded-lg p-3 text-center ${
+                                      sizeData ? 'bg-gray-50 dark:bg-gray-800/50' : 'bg-gray-100/50 dark:bg-gray-900/30'
+                                    }`}
+                                  >
+                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{size}</p>
+                                    {sizeData ? (
+                                      <>
+                                        <p className={`font-bold text-lg ${
+                                          sizeData.quantity < 20 ? 'text-red-600' : 
+                                          sizeData.quantity < 50 ? 'text-orange-600' : 
+                                          'text-gray-900 dark:text-white'
+                                        }`}>
+                                          {sizeData.quantity}
+                                        </p>
+                                        {sizeData.location && (
+                                          <p className="text-xs text-gray-400">{sizeData.location}</p>
+                                        )}
+                                        {restockSizeData && restockSizeData.restockQty > 0 && (
+                                          <p className="text-xs text-green-600 dark:text-green-400 font-medium">
+                                            +{restockSizeData.restockQty}
+                                          </p>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <p className="text-gray-400 dark:text-gray-600 text-sm">-</p>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  });
+              })()}
+              {shelfSearchQuery && Object.values(
+                shelfData.items.reduce((acc, item) => {
+                  if (!acc[item.productId]) acc[item.productId] = item;
+                  return acc;
+                }, {} as Record<number, typeof shelfData.items[0]>)
+              ).filter(item => {
+                const query = shelfSearchQuery.toLowerCase();
+                return item.productName.toLowerCase().includes(query) || item.sku.toLowerCase().includes(query);
+              }).length === 0 && (
+                <Card className="p-4 text-center text-gray-500 text-sm">
+                  No products match your search
+                </Card>
+              )}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="restock" className="space-y-4 mt-4">
