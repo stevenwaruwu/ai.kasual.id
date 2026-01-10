@@ -19,7 +19,9 @@ import {
   ArrowUpFromLine,
   Activity,
   Bell,
-  BarChart3
+  BarChart3,
+  CheckCircle,
+  XCircle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card } from "@/components/ui/card";
@@ -894,14 +896,38 @@ export function PredictionsDashboard() {
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {order.items.map((item, idx) => (
-                          <span 
-                            key={idx}
-                            className="text-xs bg-white dark:bg-gray-700 px-2 py-1 rounded-md border border-gray-200 dark:border-gray-600"
-                          >
-                            {item.productName} <span className="text-gray-500">({item.size})</span> <span className="font-medium">x{item.quantity}</span>
-                          </span>
-                        ))}
+                        {order.items.map((item, idx) => {
+                          const shelfItem = shelfData?.items.find(
+                            s => s.productName === item.productName && s.size === item.size
+                          );
+                          const hasStock = shelfItem && shelfItem.quantity >= item.quantity;
+                          
+                          return (
+                            <span 
+                              key={idx}
+                              className={`text-xs px-2 py-1 rounded-md border flex items-center gap-1.5 ${
+                                hasStock 
+                                  ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' 
+                                  : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'
+                              }`}
+                            >
+                              {hasStock ? (
+                                <CheckCircle className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+                              ) : (
+                                <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+                              )}
+                              <span className={hasStock ? 'text-green-800 dark:text-green-300' : 'text-red-800 dark:text-red-300'}>
+                                {item.productName}
+                              </span>
+                              <span className={hasStock ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
+                                ({item.size})
+                              </span>
+                              <span className={`font-medium ${hasStock ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
+                                x{item.quantity}
+                              </span>
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   );
