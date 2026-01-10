@@ -655,17 +655,25 @@ export function PredictionsDashboard() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
             <Input
-              placeholder="Search materials, SKUs, or order IDs..."
+              placeholder="Search materials, SKUs, orders..."
               value={filters.search}
               onChange={(e) => {
                 const value = e.target.value;
                 setFilters(prev => ({ ...prev, search: value }));
                 
-                // Check if searching for order ID pattern (e.g., "ORD-" or order number)
-                if (value.toLowerCase().startsWith('ord') || /^\d{6,}$/.test(value)) {
-                  // Switch to dashboard and set order search
-                  setActiveTab('dashboard');
-                  setOrderSearchQuery(value);
+                // Fuzzy search: also update order search query for cross-tab searching
+                setOrderSearchQuery(value);
+                
+                // Auto-switch to dashboard if search matches an order
+                if (value.length >= 2 && dashboardOrders?.orders) {
+                  const matchingOrder = dashboardOrders.orders.find(order => 
+                    order.orderNumber.toLowerCase().includes(value.toLowerCase()) ||
+                    order.customerName?.toLowerCase().includes(value.toLowerCase()) ||
+                    order.channel.toLowerCase().includes(value.toLowerCase())
+                  );
+                  if (matchingOrder) {
+                    setActiveTab('dashboard');
+                  }
                 }
               }}
               className="pl-10"
