@@ -134,6 +134,82 @@ interface TopProductSalesResponse {
   range: string;
 }
 
+interface DashboardOrdersResponse {
+  orders: {
+    id: number;
+    orderNumber: string;
+    channel: string;
+    status: string;
+    totalAmount: number;
+    customerName: string | null;
+    notes: string | null;
+    orderDate: string;
+    completedAt: string | null;
+    createdAt: string | null;
+    updatedAt: string | null;
+    items: {
+      productSkuId: number;
+      productName: string;
+      size: string;
+      quantity: number;
+      unitPrice: number;
+    }[];
+  }[];
+  summary: {
+    totalOrders: number;
+    pendingOrders: number;
+    completedOrders: number;
+    totalRevenue: number;
+  };
+}
+
+interface DashboardWipResponse {
+  items: {
+    id: number;
+    productId: number;
+    productName: string;
+    thumbnailUrl: string | null;
+    size: string;
+    sku: string;
+    quantity: number;
+    batchNumber: string | null;
+    startedAt: string | null;
+    expectedCompletionAt: string | null;
+  }[];
+  summary: {
+    totalItems: number;
+    totalQuantity: number;
+  };
+}
+
+interface DashboardShelfResponse {
+  items: {
+    id: number;
+    productId: number;
+    productName: string;
+    thumbnailUrl: string | null;
+    size: string;
+    sku: string;
+    quantity: number;
+    location: string | null;
+    lastRestockedAt: string | null;
+  }[];
+  summary: {
+    totalItems: number;
+    totalQuantity: number;
+  };
+}
+
+interface ProductLocationLookup {
+  productId: number;
+  productName: string;
+  size: string;
+  sku: string;
+  wipQuantity: number;
+  shelfQuantity: number;
+  pendingOrderQuantity: number;
+}
+
 type PriorityFilter = "all" | "critical" | "high" | "medium" | "low";
 type SortOption = "priority" | "daysLeft" | "quantity" | "reorderDate" | "name";
 type DateFilter = "all" | "week" | "twoWeeks" | "month" | "custom";
@@ -149,10 +225,13 @@ interface FilterState {
 
 export function PredictionsDashboard() {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("restock");
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [channelProductRange, setChannelProductRange] = useState<'d' | 'w' | 'm'>('m');
   const [topProductRange, setTopProductRange] = useState<'d' | 'w' | 'm'>('w');
+  const [orderDateRange, setOrderDateRange] = useState<'week' | 'month' | '3months' | 'all'>('month');
+  const [productLookupQuery, setProductLookupQuery] = useState('');
+  const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     priority: "all",
@@ -200,6 +279,70 @@ export function PredictionsDashboard() {
     queryKey: [`/api/top-product-sales?range=${topProductRange}`],
     refetchInterval: 5 * 60 * 1000,
   });
+
+  // Dashboard queries
+  const getOrderDateParams = () => {
+    const now = new Date();
+    let startDate: string | undefined;
+    if (orderDateRange === 'week') {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 7);
+      startDate = d.toISOString();
+    } else if (orderDateRange === 'month') {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 30);
+      startDate = d.toISOString();
+    } else if (orderDateRange === '3months') {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 90);
+      startDate = d.toISOString();
+    }
+    return startDate ? `?startDate=${encodeURIComponent(startDate)}` : '';
+  };
+
+  const { data: dashboardOrders, isLoading: ordersLoading } = useQuery<DashboardOrdersResponse>({
+    queryKey: ['/api/dashboard/orders', orderDateRange],
+    queryFn: async () => {
+      const params = getOrderDateParams();
+      const response = await fetch(`/api/dashboard/orders${params}`);
+      if (!response.ok) throw new Error('Failed to fetch orders');
+      return response.json();
+    },
+    refetchInterval: 30 * 1000,
+  });
+
+  const { data: wipData, isLoading: wipLoading } = useQuery<DashboardWipResponse>({
+    queryKey: ['/api/dashboard/wip'],
+    refetchInterval: 30 * 1000,
+  });
+
+  const { data: shelfData, isLoading: shelfLoading } = useQuery<DashboardShelfResponse>({
+    queryKey: ['/api/dashboard/shelf'],
+    refetchInterval: 30 * 1000,
+  });
+
+  const { data: productSkusList } = useQuery<{ id: number; sku: string; size: string; productId: number; productName?: string }[]>({
+    queryKey: ['/api/product-skus'],
+  });
+
+  const { data: productLookupResult, isLoading: lookupLoading } = useQuery<ProductLocationLookup>({
+    queryKey: ['/api/dashboard/lookup', selectedProductForLookup],
+    enabled: !!selectedProductForLookup,
+    queryFn: async () => {
+      const response = await fetch(`/api/dashboard/lookup/${selectedProductForLookup}`);
+      if (!response.ok) throw new Error('Product not found');
+      return response.json();
+    },
+  });
+
+  const filteredProductsForLookup = useMemo(() => {
+    if (!productSkusList || !productLookupQuery) return [];
+    const query = productLookupQuery.toLowerCase();
+    return productSkusList.filter(p => 
+      p.sku.toLowerCase().includes(query) || 
+      (p.productName && p.productName.toLowerCase().includes(query))
+    ).slice(0, 10);
+  }, [productSkusList, productLookupQuery]);
 
   const categories = useMemo(() => {
     const cats = new Set(materials.map(m => m.category));
@@ -574,7 +717,11 @@ export function PredictionsDashboard() {
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="dashboard" data-testid="tab-dashboard">
+            <Layers className="w-4 h-4 mr-2" />
+            Dashboard
+          </TabsTrigger>
           <TabsTrigger value="restock" data-testid="tab-restock">
             <ShoppingCart className="w-4 h-4 mr-2" />
             Restock
@@ -588,6 +735,283 @@ export function PredictionsDashboard() {
             Trends
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="dashboard" className="space-y-4 mt-4">
+          {/* Product Lookup Section */}
+          <Card className="p-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                <Search className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 dark:text-white">Product Lookup</h3>
+                <p className="text-xs text-gray-500">Find where a product is located</p>
+              </div>
+            </div>
+            
+            <div className="space-y-3">
+              <div className="relative">
+                <Input
+                  placeholder="Search by product name or SKU..."
+                  value={productLookupQuery}
+                  onChange={(e) => {
+                    setProductLookupQuery(e.target.value);
+                    setSelectedProductForLookup(null);
+                  }}
+                  className="pr-10"
+                />
+                {productLookupQuery && (
+                  <button
+                    onClick={() => {
+                      setProductLookupQuery('');
+                      setSelectedProductForLookup(null);
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              
+              {productLookupQuery && !selectedProductForLookup && filteredProductsForLookup.length > 0 && (
+                <div className="border rounded-lg divide-y dark:divide-gray-700 max-h-48 overflow-y-auto">
+                  {filteredProductsForLookup.map((product) => (
+                    <button
+                      key={product.id}
+                      onClick={() => {
+                        setSelectedProductForLookup(product.id);
+                        setProductLookupQuery(product.sku);
+                      }}
+                      className="w-full p-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800 flex justify-between items-center"
+                    >
+                      <span className="font-medium text-gray-900 dark:text-white">{product.sku}</span>
+                      <span className="text-sm text-gray-500">{product.size}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              
+              {lookupLoading && (
+                <div className="p-4 text-center">
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto text-gray-400" />
+                </div>
+              )}
+              
+              {productLookupResult && selectedProductForLookup && (
+                <div className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-semibold text-gray-900 dark:text-white">{productLookupResult.productName}</h4>
+                      <p className="text-sm text-gray-500">SKU: {productLookupResult.sku} | Size: {productLookupResult.size}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="text-center p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                      <p className="text-xs text-blue-600 dark:text-blue-400 mb-1">In Production (WIP)</p>
+                      <p className="text-xl font-bold text-blue-700 dark:text-blue-300">{productLookupResult.wipQuantity}</p>
+                    </div>
+                    <div className="text-center p-3 bg-green-50 dark:bg-green-900/30 rounded-lg">
+                      <p className="text-xs text-green-600 dark:text-green-400 mb-1">On Shelf</p>
+                      <p className="text-xl font-bold text-green-700 dark:text-green-300">{productLookupResult.shelfQuantity}</p>
+                    </div>
+                    <div className="text-center p-3 bg-orange-50 dark:bg-orange-900/30 rounded-lg">
+                      <p className="text-xs text-orange-600 dark:text-orange-400 mb-1">Pending Orders</p>
+                      <p className="text-xl font-bold text-orange-700 dark:text-orange-300">{productLookupResult.pendingOrderQuantity}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {/* Orders Section */}
+          <Card className="p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <ShoppingCart className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">Orders</h3>
+                  <p className="text-xs text-gray-500">
+                    {dashboardOrders?.summary.totalOrders || 0} orders | 
+                    {' '}{dashboardOrders?.summary.pendingOrders || 0} pending
+                  </p>
+                </div>
+              </div>
+              <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                {(['week', 'month', '3months', 'all'] as const).map((range) => (
+                  <button
+                    key={range}
+                    onClick={() => setOrderDateRange(range)}
+                    className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                      orderDateRange === range
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    }`}
+                  >
+                    {range === 'week' ? '7D' : range === 'month' ? '30D' : range === '3months' ? '90D' : 'All'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {ordersLoading ? (
+              <div className="h-48 flex items-center justify-center">
+                <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
+              </div>
+            ) : !dashboardOrders?.orders.length ? (
+              <div className="h-48 flex flex-col items-center justify-center text-gray-500">
+                <ShoppingCart className="w-12 h-12 mb-2 text-gray-300" />
+                <p>No orders found</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {dashboardOrders.orders.map((order) => (
+                  <div 
+                    key={order.id}
+                    className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-gray-900 dark:text-white">#{order.orderNumber}</span>
+                        <Badge 
+                          variant={order.status === 'completed' ? 'default' : order.status === 'processing' ? 'secondary' : 'outline'}
+                          className={order.status === 'pending' ? 'border-orange-500 text-orange-600' : ''}
+                        >
+                          {order.status}
+                        </Badge>
+                        <Badge variant="outline">{order.channel}</Badge>
+                      </div>
+                      <span className="text-sm text-gray-500">
+                        {format(new Date(order.orderDate), 'MMM d, yyyy')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {order.items.map((item, idx) => (
+                        <span 
+                          key={idx}
+                          className="text-xs bg-white dark:bg-gray-700 px-2 py-1 rounded border"
+                        >
+                          {item.productName} ({item.size}) x{item.quantity}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* WIP and Shelf Inventory */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* WIP Inventory */}
+            <Card className="p-4">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                  <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">WIP (In Production)</h3>
+                  <p className="text-xs text-gray-500">
+                    {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
+                  </p>
+                </div>
+              </div>
+
+              {wipLoading ? (
+                <div className="h-32 flex items-center justify-center">
+                  <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
+                </div>
+              ) : !wipData?.items.length ? (
+                <div className="h-32 flex flex-col items-center justify-center text-gray-500">
+                  <Clock className="w-10 h-10 mb-2 text-gray-300" />
+                  <p className="text-sm">No items in production</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[250px] overflow-y-auto">
+                  {wipData.items.map((item) => (
+                    <div 
+                      key={item.id}
+                      className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
+                    >
+                      {item.thumbnailUrl ? (
+                        <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
+                      ) : (
+                        <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                          <Package className="w-5 h-5 text-gray-400" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
+                        <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-orange-600">{item.quantity}</p>
+                        {item.batchNumber && (
+                          <p className="text-xs text-gray-400">#{item.batchNumber}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Shelf Inventory */}
+            <Card className="p-4">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <Layers className="w-5 h-5 text-green-600 dark:text-green-400" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">Shelf Inventory</h3>
+                  <p className="text-xs text-gray-500">
+                    {shelfData?.summary.totalItems || 0} items | {shelfData?.summary.totalQuantity || 0} units
+                  </p>
+                </div>
+              </div>
+
+              {shelfLoading ? (
+                <div className="h-32 flex items-center justify-center">
+                  <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
+                </div>
+              ) : !shelfData?.items.length ? (
+                <div className="h-32 flex flex-col items-center justify-center text-gray-500">
+                  <Layers className="w-10 h-10 mb-2 text-gray-300" />
+                  <p className="text-sm">No items on shelf</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[250px] overflow-y-auto">
+                  {shelfData.items.map((item) => (
+                    <div 
+                      key={item.id}
+                      className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
+                    >
+                      {item.thumbnailUrl ? (
+                        <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
+                      ) : (
+                        <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                          <Package className="w-5 h-5 text-gray-400" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
+                        <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-green-600">{item.quantity}</p>
+                        {item.location && (
+                          <p className="text-xs text-gray-400">{item.location}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </TabsContent>
 
         <TabsContent value="restock" className="space-y-4 mt-4">
           {restockLoading ? (

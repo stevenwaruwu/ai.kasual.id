@@ -1624,23 +1624,23 @@ export class DatabaseStorage implements IStorage {
       totalRevenue: number;
     };
   }> {
-    let ordersQuery = db.select().from(orders).orderBy(desc(orders.orderDate));
+    let ordersResult: Order[];
     
     if (startDate && endDate) {
-      ordersQuery = db.select().from(orders)
+      ordersResult = await db.select().from(orders)
         .where(sql`${orders.orderDate} >= ${startDate} AND ${orders.orderDate} <= ${endDate}`)
         .orderBy(desc(orders.orderDate));
     } else if (startDate) {
-      ordersQuery = db.select().from(orders)
+      ordersResult = await db.select().from(orders)
         .where(sql`${orders.orderDate} >= ${startDate}`)
         .orderBy(desc(orders.orderDate));
     } else if (endDate) {
-      ordersQuery = db.select().from(orders)
+      ordersResult = await db.select().from(orders)
         .where(sql`${orders.orderDate} <= ${endDate}`)
         .orderBy(desc(orders.orderDate));
+    } else {
+      ordersResult = await db.select().from(orders).orderBy(desc(orders.orderDate));
     }
-
-    const ordersResult = await ordersQuery;
 
     const ordersWithItems = await Promise.all(
       ordersResult.map(async (order) => {

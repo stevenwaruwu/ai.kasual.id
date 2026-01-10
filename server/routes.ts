@@ -357,11 +357,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get product SKUs
+  // Get product SKUs with product names
   app.get("/api/product-skus", async (req, res) => {
     try {
       const productSkus = await storage.getProductSkus();
-      res.json(productSkus);
+      const products = await storage.getProducts();
+      const productMap = new Map(products.map(p => [p.id, p.name]));
+      const skusWithNames = productSkus.map(sku => ({
+        ...sku,
+        productName: productMap.get(sku.productId) || 'Unknown'
+      }));
+      res.json(skusWithNames);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch product SKUs" });
     }
