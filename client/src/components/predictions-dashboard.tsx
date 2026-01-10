@@ -397,7 +397,11 @@ export function PredictionsDashboard() {
             </div>
           </Card>
 
-          <Card className="p-3 sm:p-4" data-testid="card-critical-materials">
+          <Card 
+            className="p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow hover:ring-2 hover:ring-red-200 dark:hover:ring-red-800" 
+            data-testid="card-critical-materials"
+            onClick={() => setActiveTab("restock")}
+          >
             <div className="flex items-center space-x-3">
               <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-lg shrink-0">
                 <AlertTriangle className="w-5 h-5 text-red-600" />
