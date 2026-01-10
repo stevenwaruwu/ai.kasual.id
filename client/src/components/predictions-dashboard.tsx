@@ -262,6 +262,8 @@ export function PredictionsDashboard() {
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
   const [shelfCategoryFilter, setShelfCategoryFilter] = useState('all');
+  const [shelfDateFilter, setShelfDateFilter] = useState<Date | null>(null);
+  const [showShelfDatePicker, setShowShelfDatePicker] = useState(false);
   const [wipSearchQuery, setWipSearchQuery] = useState('');
   const [selectedWipProcess, setSelectedWipProcess] = useState<WipProcess | 'all'>('all');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -1384,8 +1386,8 @@ export function PredictionsDashboard() {
                   <ArrowDownToLine className="w-5 h-5 text-green-600" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xl sm:text-2xl font-bold text-green-600">{stockMovementStats?.totalInbound || 0}</p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Inbound</p>
+                  <p className="text-xl sm:text-2xl font-bold text-green-600">{stockMovementStats?.avgDailyInbound?.toFixed(1) || 0}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Avg Daily In</p>
                 </div>
               </div>
             </Card>
@@ -1396,16 +1398,13 @@ export function PredictionsDashboard() {
                   <ArrowUpFromLine className="w-5 h-5 text-red-600" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xl sm:text-2xl font-bold text-red-600">{stockMovementStats?.totalOutbound || 0}</p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Outbound</p>
+                  <p className="text-xl sm:text-2xl font-bold text-red-600">{stockMovementStats?.avgDailyOutbound?.toFixed(1) || 0}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Avg Daily Out</p>
                 </div>
               </div>
             </Card>
 
-            <Card 
-              className="p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow hover:ring-2 hover:ring-orange-200 dark:hover:ring-orange-800"
-              onClick={() => setActiveTab("restock")}
-            >
+            <Card className="p-3 sm:p-4">
               <div className="flex items-center space-x-3">
                 <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-lg shrink-0">
                   <AlertTriangle className="w-5 h-5 text-orange-600" />
@@ -1420,7 +1419,7 @@ export function PredictionsDashboard() {
             </Card>
           </div>
 
-          {/* Search and Category Filter */}
+          {/* Search, Category and Date Filter */}
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -1446,7 +1445,6 @@ export function PredictionsDashboard() {
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 {(() => {
-                  // Derive categories from product names
                   const productCategories = new Set<string>();
                   shelfData?.items.forEach(item => {
                     const name = item.productName.toLowerCase();
@@ -1465,7 +1463,49 @@ export function PredictionsDashboard() {
                 })()}
               </SelectContent>
             </Select>
-            {(shelfSearchQuery || shelfCategoryFilter !== 'all') && (
+            <Popover open={showShelfDatePicker} onOpenChange={setShowShelfDatePicker}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={`h-9 text-sm ${shelfDateFilter ? 'border-blue-500 text-blue-600' : ''}`}
+                >
+                  <Calendar className="w-4 h-4 mr-1" />
+                  {shelfDateFilter ? format(shelfDateFilter, 'MMM d, yyyy') : 'Stock Date'}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-3" align="end">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">View stock position as of:</p>
+                  <Input
+                    type="date"
+                    value={shelfDateFilter ? format(shelfDateFilter, 'yyyy-MM-dd') : ''}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setShelfDateFilter(new Date(e.target.value));
+                        setShowShelfDatePicker(false);
+                      }
+                    }}
+                    className="w-full"
+                  />
+                  {shelfDateFilter && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-xs text-gray-500"
+                      onClick={() => {
+                        setShelfDateFilter(null);
+                        setShowShelfDatePicker(false);
+                      }}
+                    >
+                      <X className="w-3 h-3 mr-1" />
+                      Clear date
+                    </Button>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+            {(shelfSearchQuery || shelfCategoryFilter !== 'all' || shelfDateFilter) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -1473,6 +1513,7 @@ export function PredictionsDashboard() {
                 onClick={() => {
                   setShelfSearchQuery('');
                   setShelfCategoryFilter('all');
+                  setShelfDateFilter(null);
                 }}
               >
                 <X className="w-3 h-3 mr-1" />
@@ -1480,6 +1521,14 @@ export function PredictionsDashboard() {
               </Button>
             )}
           </div>
+
+          {/* Date filter indicator */}
+          {shelfDateFilter && (
+            <div className="flex items-center gap-2 text-sm text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-3 py-2 rounded-lg">
+              <Calendar className="w-4 h-4" />
+              <span>Showing stock position as of {format(shelfDateFilter, 'MMMM d, yyyy')}</span>
+            </div>
+          )}
 
           {/* Product Cards with Sizes */}
           {shelfLoading ? (
