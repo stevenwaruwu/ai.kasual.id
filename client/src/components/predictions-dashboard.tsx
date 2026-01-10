@@ -165,6 +165,18 @@ interface DashboardOrdersResponse {
   };
 }
 
+const channelDeadlineHours: Record<string, number> = {
+  'Shopee A': 24,
+  'Shopee B': 24,
+  'Shopee SG': 48,
+  'Shopee MY': 48,
+  'TikTok': 12,
+  'Lazada': 24,
+  'Own Website': 72,
+  'Blibli': 24,
+  'Offline Event': 4,
+};
+
 interface DashboardWipResponse {
   items: {
     id: number;
@@ -360,6 +372,42 @@ export function PredictionsDashboard() {
   const totalRestockQuantity = useMemo(() => {
     return productRestockData.reduce((sum, product) => sum + product.totalRestockQty, 0);
   }, [productRestockData]);
+
+  const orderStats = useMemo(() => {
+    if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) {
+      return { currentOrders: 0, noStockOrders: 0, urgentOrders: 0 };
+    }
+
+    const pendingAndProcessing = dashboardOrders.orders.filter(
+      o => o.status === 'pending' || o.status === 'processing'
+    );
+    const currentOrders = pendingAndProcessing.length;
+
+    const noStockOrders = pendingAndProcessing.filter(order => {
+      return order.items.some(item => {
+        const shelfItem = shelfData.items.find(
+          s => s.productName === item.productName && s.size === item.size
+        );
+        const wipItem = wipData.items.find(
+          w => w.productName === item.productName && w.size === item.size
+        );
+        const shelfQty = shelfItem?.quantity || 0;
+        const wipQty = wipItem?.quantity || 0;
+        return shelfQty + wipQty < item.quantity;
+      });
+    }).length;
+
+    const now = new Date();
+    const urgentOrders = pendingAndProcessing.filter(order => {
+      const orderDate = new Date(order.orderDate);
+      const deadlineHours = channelDeadlineHours[order.channel] || 24;
+      const deadlineTime = new Date(orderDate.getTime() + deadlineHours * 60 * 60 * 1000);
+      const hoursRemaining = (deadlineTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+      return hoursRemaining <= 3 && hoursRemaining > 0;
+    }).length;
+
+    return { currentOrders, noStockOrders, urgentOrders };
+  }, [dashboardOrders, shelfData, wipData]);
 
   const materialCategoryMap = useMemo(() => {
     const map = new Map<number, { category: string; skus: string[]; supplier?: string | null }>();
@@ -595,6 +643,52 @@ export function PredictionsDashboard() {
           </Card>
         </div>
       )}
+
+      {/* Order Stats Cards */}
+      <div className="grid grid-cols-3 gap-3">
+        <Card className="p-3 sm:p-4" data-testid="card-current-orders">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg shrink-0">
+              <ShoppingCart className="w-5 h-5 text-blue-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{orderStats.currentOrders}</p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Active Orders</p>
+            </div>
+          </div>
+        </Card>
+
+        <Card 
+          className="p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow hover:ring-2 hover:ring-red-200 dark:hover:ring-red-800" 
+          data-testid="card-no-stock-orders"
+          onClick={() => {
+            setOrderAvailabilityFilter('no_stock');
+            setActiveTab('dashboard');
+          }}
+        >
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-lg shrink-0">
+              <XCircle className="w-5 h-5 text-red-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold text-red-600">{orderStats.noStockOrders}</p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">No Stock</p>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-3 sm:p-4" data-testid="card-urgent-orders">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-lg shrink-0">
+              <Clock className="w-5 h-5 text-orange-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-bold text-orange-600">{orderStats.urgentOrders}</p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Urgent (&lt;3h)</p>
+            </div>
+          </div>
+        </Card>
+      </div>
 
       <Card className="p-4">
         <div className="flex items-center gap-2 mb-4">
