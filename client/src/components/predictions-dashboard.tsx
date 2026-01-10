@@ -27,8 +27,10 @@ import {
   PackageCheck,
   ClipboardList,
   LayoutGrid,
-  List
+  List,
+  Download
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { useToast } from "@/hooks/use-toast";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -483,6 +485,75 @@ export function PredictionsDashboard() {
     });
     return map;
   }, [materials]);
+
+  const exportToExcel = (data: unknown[], filename: string) => {
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Data");
+    XLSX.writeFile(wb, `${filename}_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    toast({ title: "Export successful", description: `${filename} exported to Excel` });
+  };
+
+  const exportOrders = () => {
+    if (!dashboardOrders?.orders) return;
+    const data = dashboardOrders.orders.map(order => ({
+      OrderNumber: order.orderNumber,
+      Channel: order.channel,
+      Customer: order.customerName || '-',
+      Status: order.status,
+      OrderDate: format(new Date(order.orderDate), 'yyyy-MM-dd HH:mm'),
+      Items: order.items.map(i => `${i.productName} (${i.size}) x${i.quantity}`).join('; '),
+      TotalQuantity: order.items.reduce((sum, i) => sum + i.quantity, 0),
+    }));
+    exportToExcel(data, 'Orders');
+  };
+
+  const exportWip = () => {
+    if (!wipData?.items) return;
+    const data = wipItemsWithProcess.map(item => ({
+      Product: item.productName,
+      SKU: item.sku,
+      Size: item.size,
+      Process: item.process,
+      Quantity: item.quantity,
+      BatchNumber: item.batchNumber || '-',
+    }));
+    exportToExcel(data, 'WIP_Inventory');
+  };
+
+  const exportShelf = () => {
+    if (!shelfData?.items) return;
+    const productMap: Record<number, { productName: string; sku: string; sizes: Record<string, number>; total: number }> = {};
+    shelfData.items.forEach(item => {
+      if (!productMap[item.productId]) {
+        productMap[item.productId] = { productName: item.productName, sku: item.sku, sizes: {}, total: 0 };
+      }
+      productMap[item.productId].sizes[item.size] = (productMap[item.productId].sizes[item.size] || 0) + item.quantity;
+      productMap[item.productId].total += item.quantity;
+    });
+    const data = Object.values(productMap).map(p => ({
+      Product: p.productName,
+      SKU: p.sku,
+      S: p.sizes['S'] || 0,
+      M: p.sizes['M'] || 0,
+      L: p.sizes['L'] || 0,
+      XL: p.sizes['XL'] || 0,
+      XXL: p.sizes['XXL'] || 0,
+      TotalStock: p.total,
+    }));
+    exportToExcel(data, 'Shelf_Inventory');
+  };
+
+  const exportTrends = () => {
+    if (!topProductSales?.products) return;
+    const data = topProductSales.products.map((p, idx) => ({
+      Rank: idx + 1,
+      Product: p.productName,
+      QuantitySold: p.quantity,
+      Forecast: p.forecast,
+    }));
+    exportToExcel(data, 'Top_Products_Trends');
+  };
 
   const filteredAndSortedPredictions = useMemo(() => {
     let result = [...predictions];
@@ -1203,6 +1274,16 @@ export function PredictionsDashboard() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={exportOrders}
+                  disabled={!dashboardOrders?.orders?.length}
+                  className="h-8 text-xs"
+                >
+                  <Download className="w-3.5 h-3.5 mr-1" />
+                  Export
+                </Button>
                 <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                   {(['today', 'week', 'month', '3months', 'all'] as const).map((range) => (
                     <button
@@ -1469,16 +1550,28 @@ export function PredictionsDashboard() {
         <TabsContent value="inventory" className="space-y-4 mt-4">
           {/* WIP Inventory - Full Width */}
           <Card className="p-4">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                  <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">WIP (In Production)</h3>
+                  <p className="text-xs text-gray-500">
+                    {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">WIP (In Production)</h3>
-                <p className="text-xs text-gray-500">
-                  {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
-                </p>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportWip}
+                disabled={!wipData?.items?.length}
+                className="h-8 text-xs"
+              >
+                <Download className="w-3.5 h-3.5 mr-1" />
+                Export
+              </Button>
             </div>
 
             {/* Process Stage Cards */}
@@ -1730,6 +1823,16 @@ export function PredictionsDashboard() {
                 </button>
               )}
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportShelf}
+              disabled={!shelfData?.items?.length}
+              className="h-9 text-xs"
+            >
+              <Download className="w-3.5 h-3.5 mr-1" />
+              Export
+            </Button>
             <Select value={shelfCategoryFilter} onValueChange={setShelfCategoryFilter}>
               <SelectTrigger className="w-full sm:w-[150px] h-9 text-sm">
                 <SelectValue placeholder="Category" />
@@ -2107,21 +2210,33 @@ export function PredictionsDashboard() {
                   </p>
                 </div>
               </div>
-              <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                {(['d', 'w', 'm'] as const).map((range) => (
-                  <button
-                    key={range}
-                    onClick={() => setTopProductRange(range)}
-                    className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                      topProductRange === range
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
-                    data-testid={`filter-top-range-${range}`}
-                  >
-                    {range === 'd' ? 'D' : range === 'w' ? 'W' : 'M'}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={exportTrends}
+                  disabled={!topProductSales?.products?.length}
+                  className="h-8 text-xs"
+                >
+                  <Download className="w-3.5 h-3.5 mr-1" />
+                  Export
+                </Button>
+                <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                  {(['d', 'w', 'm'] as const).map((range) => (
+                    <button
+                      key={range}
+                      onClick={() => setTopProductRange(range)}
+                      className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                        topProductRange === range
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                      data-testid={`filter-top-range-${range}`}
+                    >
+                      {range === 'd' ? 'D' : range === 'w' ? 'W' : 'M'}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
