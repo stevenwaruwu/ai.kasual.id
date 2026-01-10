@@ -24,7 +24,8 @@ import {
   XCircle,
   Scissors,
   Sparkles,
-  PackageCheck
+  PackageCheck,
+  ClipboardList
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card } from "@/components/ui/card";
@@ -185,7 +186,7 @@ const channelDeadlineHours: Record<string, number> = {
   'Offline Event': 4,
 };
 
-type WipProcess = 'cutting' | 'sewing' | 'finishing' | 'done';
+type WipProcess = 'planning' | 'cutting' | 'sewing' | 'finishing' | 'done';
 
 interface DashboardWipResponse {
   items: {
@@ -441,14 +442,14 @@ export function PredictionsDashboard() {
 
   const wipProcessStats = useMemo(() => {
     if (!wipData?.items) {
-      return { cutting: 0, sewing: 0, finishing: 0, done: 0 };
+      return { planning: 0, cutting: 0, sewing: 0, finishing: 0, done: 0 };
     }
     
-    const processes: WipProcess[] = ['cutting', 'sewing', 'finishing', 'done'];
-    const stats: Record<WipProcess, number> = { cutting: 0, sewing: 0, finishing: 0, done: 0 };
+    const processes: WipProcess[] = ['planning', 'cutting', 'sewing', 'finishing', 'done'];
+    const stats: Record<WipProcess, number> = { planning: 0, cutting: 0, sewing: 0, finishing: 0, done: 0 };
     
     wipData.items.forEach((item, index) => {
-      const process = item.process || processes[index % 4];
+      const process = item.process || processes[index % 5];
       stats[process] += item.quantity;
     });
     
@@ -1135,7 +1136,23 @@ export function PredictionsDashboard() {
             </div>
 
             {/* Process Stage Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4">
+              <div 
+                onClick={() => setSelectedWipProcess(selectedWipProcess === 'planning' ? 'all' : 'planning')}
+                className={`p-3 rounded-lg cursor-pointer transition-all ${
+                  selectedWipProcess === 'planning' 
+                    ? 'bg-slate-100 dark:bg-slate-900/50 ring-2 ring-slate-500' 
+                    : 'bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <ClipboardList className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+                  <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Planning</span>
+                </div>
+                <p className="text-2xl font-bold text-slate-600 dark:text-slate-400">{wipProcessStats.planning}</p>
+                <p className="text-xs text-gray-500">units</p>
+              </div>
+
               <div 
                 onClick={() => setSelectedWipProcess(selectedWipProcess === 'cutting' ? 'all' : 'cutting')}
                 className={`p-3 rounded-lg cursor-pointer transition-all ${
@@ -1254,6 +1271,7 @@ export function PredictionsDashboard() {
                   })
                   .map((item) => {
                     const processColors: Record<WipProcess, string> = {
+                      planning: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400',
                       cutting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
                       sewing: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
                       finishing: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
