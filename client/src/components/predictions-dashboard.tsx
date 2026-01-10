@@ -1716,7 +1716,20 @@ export function PredictionsDashboard() {
                     done: PackageCheck,
                   };
 
+                  // Find batch numbers that have reached "done" status
+                  const doneBatches = new Set<string>();
+                  wipItemsWithProcess.forEach(item => {
+                    if (item.process === 'done' && item.batchNumber) {
+                      doneBatches.add(item.batchNumber);
+                    }
+                  });
+
+                  // Filter items: if a batch has "done", remove earlier process stages for that batch
                   const filteredItems = wipItemsWithProcess.filter(item => {
+                    // If this batch is done, only show "done" items (remove earlier stages)
+                    if (item.batchNumber && doneBatches.has(item.batchNumber) && item.process !== 'done') {
+                      return false;
+                    }
                     if (selectedWipProcess !== 'all' && item.process !== selectedWipProcess) return false;
                     if (!wipSearchQuery) return true;
                     const query = wipSearchQuery.toLowerCase();
