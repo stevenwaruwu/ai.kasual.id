@@ -261,6 +261,7 @@ export function PredictionsDashboard() {
   const [productLookupQuery, setProductLookupQuery] = useState('');
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
+  const [shelfCategoryFilter, setShelfCategoryFilter] = useState('all');
   const [wipSearchQuery, setWipSearchQuery] = useState('');
   const [selectedWipProcess, setSelectedWipProcess] = useState<WipProcess | 'all'>('all');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -1372,22 +1373,64 @@ export function PredictionsDashboard() {
             </Card>
           </div>
 
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <Input
-              placeholder="Search products..."
-              value={shelfSearchQuery}
-              onChange={(e) => setShelfSearchQuery(e.target.value)}
-              className="pl-9 pr-8 h-9 text-sm"
-            />
-            {shelfSearchQuery && (
-              <button
-                onClick={() => setShelfSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          {/* Search and Category Filter */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Input
+                placeholder="Search products..."
+                value={shelfSearchQuery}
+                onChange={(e) => setShelfSearchQuery(e.target.value)}
+                className="pl-9 pr-8 h-9 text-sm"
+              />
+              {shelfSearchQuery && (
+                <button
+                  onClick={() => setShelfSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <Select value={shelfCategoryFilter} onValueChange={setShelfCategoryFilter}>
+              <SelectTrigger className="w-full sm:w-[150px] h-9 text-sm">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {(() => {
+                  // Derive categories from product names
+                  const productCategories = new Set<string>();
+                  shelfData?.items.forEach(item => {
+                    const name = item.productName.toLowerCase();
+                    if (name.includes('pant') || name.includes('trouser')) productCategories.add('Pants');
+                    else if (name.includes('blazer') || name.includes('jacket')) productCategories.add('Blazers');
+                    else if (name.includes('shirt') || name.includes('blouse')) productCategories.add('Shirts');
+                    else if (name.includes('dress')) productCategories.add('Dresses');
+                    else if (name.includes('skirt')) productCategories.add('Skirts');
+                    else if (name.includes('coat')) productCategories.add('Coats');
+                    else if (name.includes('sweater') || name.includes('cardigan')) productCategories.add('Knitwear');
+                    else productCategories.add('Other');
+                  });
+                  return Array.from(productCategories).sort().map(cat => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ));
+                })()}
+              </SelectContent>
+            </Select>
+            {(shelfSearchQuery || shelfCategoryFilter !== 'all') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 text-xs text-gray-500"
+                onClick={() => {
+                  setShelfSearchQuery('');
+                  setShelfCategoryFilter('all');
+                }}
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X className="w-3 h-3 mr-1" />
+                Clear
+              </Button>
             )}
           </div>
 
@@ -1431,8 +1474,27 @@ export function PredictionsDashboard() {
                   return acc;
                 }, {} as Record<number, { productId: number; productName: string; thumbnailUrl: string | null; sizes: { size: string; sku: string; quantity: number; location: string | null }[]; totalStock: number }>);
 
+                // Helper to get category from product name
+                const getProductCategory = (name: string): string => {
+                  const lowerName = name.toLowerCase();
+                  if (lowerName.includes('pant') || lowerName.includes('trouser')) return 'Pants';
+                  if (lowerName.includes('blazer') || lowerName.includes('jacket')) return 'Blazers';
+                  if (lowerName.includes('shirt') || lowerName.includes('blouse')) return 'Shirts';
+                  if (lowerName.includes('dress')) return 'Dresses';
+                  if (lowerName.includes('skirt')) return 'Skirts';
+                  if (lowerName.includes('coat')) return 'Coats';
+                  if (lowerName.includes('sweater') || lowerName.includes('cardigan')) return 'Knitwear';
+                  return 'Other';
+                };
+
                 return Object.values(productGroups)
                   .filter(product => {
+                    // Apply category filter
+                    if (shelfCategoryFilter !== 'all') {
+                      const productCategory = getProductCategory(product.productName);
+                      if (productCategory !== shelfCategoryFilter) return false;
+                    }
+                    // Apply search filter
                     if (!shelfSearchQuery) return true;
                     const query = shelfSearchQuery.toLowerCase();
                     return product.productName.toLowerCase().includes(query) ||
