@@ -866,6 +866,57 @@ export function PredictionsDashboard() {
                 ) : (
                   <span>. All orders have stock ready!</span>
                 )}
+                {/* Deadline info */}
+                {(() => {
+                  if (!dashboardOrders?.orders) return null;
+                  const now = new Date();
+                  const pendingOrders = dashboardOrders.orders.filter(o => o.status === 'pending' || o.status === 'processing');
+                  if (pendingOrders.length === 0) return null;
+                  
+                  // Find the nearest deadline using reduce
+                  const result = pendingOrders.reduce<{ deadline: Date | null; channel: string }>((acc, order) => {
+                    const orderDate = new Date(order.orderDate);
+                    const deadlineHours = channelDeadlineHours[order.channel] || 24;
+                    const deadline = new Date(orderDate.getTime() + deadlineHours * 60 * 60 * 1000);
+                    if (!acc.deadline || deadline < acc.deadline) {
+                      return { deadline, channel: order.channel };
+                    }
+                    return acc;
+                  }, { deadline: null, channel: '' });
+                  
+                  if (!result.deadline) return null;
+                  
+                  const deadlineTime = result.deadline.getTime();
+                  const hoursRemaining = Math.max(0, (deadlineTime - now.getTime()) / (1000 * 60 * 60));
+                  const isOverdue = deadlineTime < now.getTime();
+                  const isUrgent = hoursRemaining <= 3;
+                  const isWarning = hoursRemaining <= 12;
+                  
+                  let timeText = '';
+                  if (isOverdue) {
+                    timeText = 'overdue!';
+                  } else if (hoursRemaining < 1) {
+                    timeText = `${Math.round(hoursRemaining * 60)}m left`;
+                  } else if (hoursRemaining < 24) {
+                    timeText = `${Math.round(hoursRemaining)}h left`;
+                  } else {
+                    const days = Math.floor(hoursRemaining / 24);
+                    const hrs = Math.round(hoursRemaining % 24);
+                    timeText = `${days}d ${hrs}h left`;
+                  }
+                  
+                  return (
+                    <>
+                      <span className="block mt-2 text-xs">
+                        <Clock className={`w-3 h-3 inline mr-1 ${isUrgent ? 'text-red-500' : isWarning ? 'text-orange-500' : 'text-gray-400'}`} />
+                        <span className={isUrgent ? 'text-red-600 dark:text-red-400 font-medium' : isWarning ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500'}>
+                          Nearest deadline: {timeText}
+                        </span>
+                        <span className="text-gray-400"> ({result.channel})</span>
+                      </span>
+                    </>
+                  );
+                })()}
               </p>
             </div>
           </div>
