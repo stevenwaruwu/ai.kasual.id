@@ -356,6 +356,87 @@ export const insertChannelProductSaleSchema = createInsertSchema(channelProductS
 export type ChannelProductSale = typeof channelProductSales.$inferSelect;
 export type InsertChannelProductSale = z.infer<typeof insertChannelProductSaleSchema>;
 
+// Orders table for tracking customer orders
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  orderNumber: varchar("order_number", { length: 50 }).notNull().unique(),
+  channel: varchar("channel", { length: 50 }).notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending, processing, completed, cancelled
+  totalAmount: integer("total_amount").notNull().default(0),
+  customerName: text("customer_name"),
+  notes: text("notes"),
+  orderDate: timestamp("order_date").notNull(),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Order items linking orders to product SKUs
+export const orderItems = pgTable("order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
+  productSkuId: integer("product_sku_id").references(() => productSkus.id).notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPrice: integer("unit_price").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// WIP (Work In Progress) - products currently in production
+export const wipInventory = pgTable("wip_inventory", {
+  id: serial("id").primaryKey(),
+  productSkuId: integer("product_sku_id").references(() => productSkus.id).notNull(),
+  quantity: integer("quantity").notNull().default(0),
+  batchNumber: varchar("batch_number", { length: 50 }),
+  startedAt: timestamp("started_at").defaultNow(),
+  expectedCompletionAt: timestamp("expected_completion_at"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Shelf Inventory - finished products ready for sale
+export const shelfInventory = pgTable("shelf_inventory", {
+  id: serial("id").primaryKey(),
+  productSkuId: integer("product_sku_id").references(() => productSkus.id).notNull(),
+  quantity: integer("quantity").notNull().default(0),
+  location: varchar("location", { length: 100 }), // Warehouse location/shelf number
+  lastRestockedAt: timestamp("last_restocked_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOrderItemSchema = createInsertSchema(orderItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWipInventorySchema = createInsertSchema(wipInventory).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertShelfInventorySchema = createInsertSchema(shelfInventory).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Order = typeof orders.$inferSelect;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type WipInventory = typeof wipInventory.$inferSelect;
+export type ShelfInventory = typeof shelfInventory.$inferSelect;
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
+export type InsertWipInventory = z.infer<typeof insertWipInventorySchema>;
+export type InsertShelfInventory = z.infer<typeof insertShelfInventorySchema>;
+
 // Role permissions mapping
 export const rolePermissions: Record<UserRole, string[]> = {
   admin: ["*"], // All permissions
