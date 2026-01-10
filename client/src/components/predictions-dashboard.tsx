@@ -206,6 +206,10 @@ export function PredictionsDashboard() {
     return ["all", ...Array.from(cats)];
   }, [materials]);
 
+  const totalRestockQuantity = useMemo(() => {
+    return productRestockData.reduce((sum, product) => sum + product.totalRestockQty, 0);
+  }, [productRestockData]);
+
   const materialCategoryMap = useMemo(() => {
     const map = new Map<number, { category: string; skus: string[]; supplier?: string | null }>();
     materials.forEach(m => {
@@ -407,7 +411,7 @@ export function PredictionsDashboard() {
                 <AlertTriangle className="w-5 h-5 text-red-600" />
               </div>
               <div className="min-w-0">
-                <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{insights.criticalMaterials}</p>
+                <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{totalRestockQuantity.toLocaleString()}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Need Restock</p>
               </div>
             </div>
