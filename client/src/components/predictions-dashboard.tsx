@@ -778,52 +778,128 @@ export function PredictionsDashboard() {
         </Collapsible>
       </Card>
 
-      {/* AI Prediction Baseline - Main Card */}
+      {/* AI Prediction Baseline - Conversational Card */}
       <Card className="p-4" data-testid="card-ai-baseline">
         <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-            <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+          <div className="p-2 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-lg">
+            <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h3 className="font-semibold text-gray-900 dark:text-white">AI Prediction Baseline</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Based on inbound/outbound patterns</p>
+            <h3 className="font-semibold text-gray-900 dark:text-white">AI Inventory Assistant</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Real-time stock analysis</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-            <p className="text-gray-500 dark:text-gray-400 mb-1">Daily Consumption Rate</p>
-            <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {stockMovementStats?.avgDailyOutbound?.toFixed(1) || 0} units/day
+        
+        <div className="bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 rounded-lg p-4 border border-purple-100 dark:border-purple-800/50">
+          <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+            {/* Current DateTime */}
+            <p>
+              <span className="text-purple-600 dark:text-purple-400 font-medium">Based on current date </span>
+              <span className="font-semibold text-gray-900 dark:text-white">
+                ({format(new Date(), 'EEEE, d MMM, HH:mm')})
+              </span>
+              <span>, you have </span>
+              <span className="font-bold text-blue-600 dark:text-blue-400">{orderStats.currentOrders}</span>
+              <span> orders, with </span>
+              <span className="font-bold text-red-600 dark:text-red-400">{orderStats.noStockOrders}</span>
+              <span> orders with no stock.</span>
             </p>
-          </div>
-          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-            <p className="text-gray-500 dark:text-gray-400 mb-1">Daily Replenishment Rate</p>
-            <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {stockMovementStats?.avgDailyInbound?.toFixed(1) || 0} units/day
+            
+            {/* Stock Analysis */}
+            <p>
+              <span>Based on your data on </span>
+              <span className="font-medium text-orange-600 dark:text-orange-400">WIP</span>
+              <span> and </span>
+              <span className="font-medium text-green-600 dark:text-green-400">Shelf</span>
+              <span>, looking at your current orders you have </span>
+              <span className="font-bold text-red-600 dark:text-red-400">
+                {(() => {
+                  if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) return 0;
+                  const productsWithNoStock = new Set<string>();
+                  dashboardOrders.orders.forEach(order => {
+                    order.items.forEach(item => {
+                      const shelfItem = shelfData.items.find(
+                        s => s.productName === item.productName && s.size === item.size
+                      );
+                      const wipItem = wipData.items.find(
+                        w => w.productName === item.productName && w.size === item.size
+                      );
+                      const shelfQty = shelfItem?.quantity || 0;
+                      const wipQty = wipItem?.quantity || 0;
+                      if (shelfQty < item.quantity && wipQty === 0) {
+                        productsWithNoStock.add(`${item.productName}-${item.size}`);
+                      }
+                    });
+                  });
+                  return productsWithNoStock.size;
+                })()}
+              </span>
+              <span> products that have no stocks on both WIP and Shelf.</span>
             </p>
-          </div>
-          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-            <p className="text-gray-500 dark:text-gray-400 mb-1">Stock Velocity</p>
-            <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {stockMovementStats?.avgDailyInbound && stockMovementStats?.avgDailyOutbound 
-                ? ((stockMovementStats.avgDailyInbound / (stockMovementStats.avgDailyOutbound || 1)) * 100).toFixed(0)
-                : 0}%
-            </p>
-          </div>
-          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-            <p className="text-gray-500 dark:text-gray-400 mb-1">Trend Direction</p>
-            <p className={`text-lg font-bold ${
-              stockMovementStats?.netChange && stockMovementStats.netChange > 0 
-                ? 'text-green-600 dark:text-green-400' 
-                : stockMovementStats?.netChange && stockMovementStats.netChange < 0 
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-gray-600 dark:text-gray-400'
-            }`}>
-              {stockMovementStats?.netChange && stockMovementStats.netChange > 0 
-                ? 'Growing' 
-                : stockMovementStats?.netChange && stockMovementStats.netChange < 0 
-                  ? 'Declining'
-                  : 'Stable'}
+            
+            {/* Restock Recommendations */}
+            <p>
+              <span className="text-purple-600 dark:text-purple-400 font-medium">If you are planning to restock now</span>
+              <span>, consider </span>
+              {(() => {
+                if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) {
+                  return <span className="text-gray-500">loading recommendations...</span>;
+                }
+                
+                const restockNeeds: Record<string, { product: string; size: string; qty: number }> = {};
+                
+                dashboardOrders.orders.forEach(order => {
+                  order.items.forEach(item => {
+                    const shelfItem = shelfData.items.find(
+                      s => s.productName === item.productName && s.size === item.size
+                    );
+                    const wipItem = wipData.items.find(
+                      w => w.productName === item.productName && w.size === item.size
+                    );
+                    const shelfQty = shelfItem?.quantity || 0;
+                    const wipQty = wipItem?.quantity || 0;
+                    const totalAvailable = shelfQty + wipQty;
+                    
+                    if (totalAvailable < item.quantity) {
+                      const key = `${item.productName}-${item.size}`;
+                      const deficit = item.quantity - totalAvailable;
+                      if (!restockNeeds[key]) {
+                        restockNeeds[key] = { product: item.productName, size: item.size, qty: deficit };
+                      } else {
+                        restockNeeds[key].qty += deficit;
+                      }
+                    }
+                  });
+                });
+                
+                const sortedNeeds = Object.values(restockNeeds)
+                  .sort((a, b) => b.qty - a.qty)
+                  .slice(0, 3);
+                
+                if (sortedNeeds.length === 0) {
+                  return <span className="text-green-600 dark:text-green-400 font-medium">all products are sufficiently stocked!</span>;
+                }
+                
+                const totalQty = sortedNeeds.reduce((sum, item) => sum + item.qty, 0);
+                const productCount = sortedNeeds.length;
+                
+                return (
+                  <>
+                    <span className="font-bold text-purple-600 dark:text-purple-400">{totalQty}</span>
+                    <span> quantity for </span>
+                    <span className="font-bold text-purple-600 dark:text-purple-400">{productCount}</span>
+                    <span> products: </span>
+                    {sortedNeeds.map((item, idx) => (
+                      <span key={idx}>
+                        <span className="font-medium">{item.product}</span>
+                        <span className="text-gray-500"> ({item.size})</span>
+                        <span className="text-purple-600 dark:text-purple-400"> ×{item.qty}</span>
+                        {idx < sortedNeeds.length - 1 && <span>, </span>}
+                      </span>
+                    ))}
+                  </>
+                );
+              })()}
             </p>
           </div>
         </div>
