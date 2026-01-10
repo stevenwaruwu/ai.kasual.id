@@ -267,6 +267,10 @@ export function PredictionsDashboard() {
   const [shelfDateFilter, setShelfDateFilter] = useState<Date | null>(null);
   const [showShelfDatePicker, setShowShelfDatePicker] = useState(false);
   const [shelfViewMode, setShelfViewMode] = useState<'card' | 'list'>('card');
+  const [movementSearchQuery, setMovementSearchQuery] = useState('');
+  const [movementDateFilter, setMovementDateFilter] = useState<Date | null>(null);
+  const [showMovementDatePicker, setShowMovementDatePicker] = useState(false);
+  const [movementViewMode, setMovementViewMode] = useState<'card' | 'list'>('card');
   const [wipSearchQuery, setWipSearchQuery] = useState('');
   const [selectedWipProcess, setSelectedWipProcess] = useState<WipProcess | 'all'>('all');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -1927,6 +1931,108 @@ export function PredictionsDashboard() {
               </div>
             </div>
 
+            {/* Search, Date Filter, and View Toggle */}
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder="Search product or SKU..."
+                  value={movementSearchQuery}
+                  onChange={(e) => setMovementSearchQuery(e.target.value)}
+                  className="pl-9 h-9"
+                />
+              </div>
+              <Popover open={showMovementDatePicker} onOpenChange={setShowMovementDatePicker}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={`h-9 ${movementDateFilter ? 'border-blue-500 text-blue-600' : ''}`}
+                  >
+                    <Calendar className="w-4 h-4 mr-1.5" />
+                    {movementDateFilter ? format(movementDateFilter, 'MMM d, yyyy') : 'Date'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-3" align="end">
+                  <div className="space-y-2">
+                    <p className="text-xs text-gray-500">View movements as of date</p>
+                    <Input
+                      type="date"
+                      value={movementDateFilter ? format(movementDateFilter, 'yyyy-MM-dd') : ''}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setMovementDateFilter(new Date(e.target.value));
+                          setShowMovementDatePicker(false);
+                        }
+                      }}
+                      className="w-full"
+                    />
+                    {movementDateFilter && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full text-xs text-gray-500"
+                        onClick={() => {
+                          setMovementDateFilter(null);
+                          setShowMovementDatePicker(false);
+                        }}
+                      >
+                        <X className="w-3 h-3 mr-1" />
+                        Clear date
+                      </Button>
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+              {(movementSearchQuery || movementDateFilter) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 text-xs text-gray-500"
+                  onClick={() => {
+                    setMovementSearchQuery('');
+                    setMovementDateFilter(null);
+                  }}
+                >
+                  <X className="w-3 h-3 mr-1" />
+                  Clear
+                </Button>
+              )}
+              <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                <button
+                  onClick={() => setMovementViewMode('card')}
+                  className={`px-2.5 py-1.5 transition-colors ${
+                    movementViewMode === 'card'
+                      ? 'bg-indigo-500 text-white'
+                      : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  }`}
+                  title="Card view"
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setMovementViewMode('list')}
+                  className={`px-2.5 py-1.5 transition-colors ${
+                    movementViewMode === 'list'
+                      ? 'bg-indigo-500 text-white'
+                      : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  }`}
+                  title="List view"
+                >
+                  <List className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Date filter indicator */}
+            {movementDateFilter && (
+              <div className="flex items-center gap-2 text-sm text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2 rounded-lg mb-4">
+                <Calendar className="w-4 h-4" />
+                <span>Showing movements as of {format(movementDateFilter, 'MMMM d, yyyy')}</span>
+              </div>
+            )}
+
             {productMovementLoading ? (
               <div className="h-48 flex items-center justify-center">
                 <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
@@ -1937,94 +2043,186 @@ export function PredictionsDashboard() {
               </div>
             ) : (
               <div className="space-y-4">
-                {productMovementStats.map((product) => (
-                  <div 
-                    key={product.productId}
-                    className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg"
-                    data-testid={`product-movement-${product.productId}`}
-                  >
-                    <div className="flex items-start gap-4 mb-4">
-                      <div className="shrink-0">
+                {(() => {
+                  const filteredProducts = productMovementStats.filter((product) => {
+                    if (!movementSearchQuery) return true;
+                    const query = movementSearchQuery.toLowerCase();
+                    return product.productName.toLowerCase().includes(query) ||
+                           product.sizes.some(s => s.sku?.toLowerCase().includes(query));
+                  });
+
+                  if (filteredProducts.length === 0) {
+                    return (
+                      <div className="text-center py-8 text-gray-500">
+                        No products match your search
+                      </div>
+                    );
+                  }
+
+                  return filteredProducts.map((product) => {
+                    // Card View
+                    if (movementViewMode === 'card') {
+                      return (
+                        <div 
+                          key={product.productId}
+                          className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg"
+                          data-testid={`product-movement-${product.productId}`}
+                        >
+                          <div className="flex items-start gap-4 mb-4">
+                            <div className="shrink-0">
+                              {product.thumbnailUrl ? (
+                                <img 
+                                  src={product.thumbnailUrl} 
+                                  alt={product.productName}
+                                  className="w-14 h-14 rounded-lg object-cover"
+                                />
+                              ) : (
+                                <div className="w-14 h-14 rounded-lg bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                                  <Package className="w-7 h-7 text-gray-400" />
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex-1">
+                              <div className="flex flex-wrap items-center gap-2 mb-1">
+                                <h4 className="font-semibold text-gray-900 dark:text-white text-lg">
+                                  {product.productName}
+                                </h4>
+                                {product.priority === 'high' && (
+                                  <Badge variant="destructive" className="shrink-0">
+                                    <AlertTriangle className="w-3 h-3 mr-1" />
+                                    High Demand
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-4 text-sm">
+                                <span className="text-green-600 dark:text-green-400 font-medium">
+                                  <ArrowDownToLine className="w-4 h-4 inline mr-1" />
+                                  {product.totalInbound} Total In
+                                </span>
+                                <span className="text-red-600 dark:text-red-400 font-medium">
+                                  <ArrowUpFromLine className="w-4 h-4 inline mr-1" />
+                                  {product.totalOutbound} Total Out
+                                </span>
+                                <Badge variant={product.netChange >= 0 ? "default" : "destructive"}>
+                                  Net: {product.netChange >= 0 ? '+' : ''}{product.netChange}
+                                </Badge>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-5 gap-2">
+                            {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
+                              const sizeData = product.sizes.find(s => s.size === size);
+                              return (
+                                <div 
+                                  key={size}
+                                  className={`rounded-lg p-2 text-center ${
+                                    sizeData ? 'bg-white dark:bg-gray-700' : 'bg-gray-100/50 dark:bg-gray-900/30'
+                                  }`}
+                                  data-testid={`movement-size-${product.productId}-${size}`}
+                                >
+                                  <p className="text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{size}</p>
+                                  {sizeData ? (
+                                    <>
+                                      <div className="flex justify-center items-center gap-1 text-green-600 dark:text-green-400 text-xs">
+                                        <ArrowDownToLine className="w-3 h-3" />
+                                        <span className="font-semibold">{sizeData.inbound}</span>
+                                      </div>
+                                      <div className="flex justify-center items-center gap-1 text-red-600 dark:text-red-400 text-xs">
+                                        <ArrowUpFromLine className="w-3 h-3" />
+                                        <span className="font-semibold">{sizeData.outbound}</span>
+                                      </div>
+                                      <p className={`text-xs font-medium mt-1 ${
+                                        sizeData.netChange > 0 ? 'text-green-600' : 
+                                        sizeData.netChange < 0 ? 'text-red-600' : 
+                                        'text-gray-500'
+                                      }`}>
+                                        {sizeData.netChange >= 0 ? '+' : ''}{sizeData.netChange}
+                                      </p>
+                                    </>
+                                  ) : (
+                                    <p className="text-gray-400 dark:text-gray-600 text-xs">-</p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    // List View
+                    return (
+                      <div 
+                        key={product.productId}
+                        className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        data-testid={`product-movement-${product.productId}`}
+                      >
                         {product.thumbnailUrl ? (
                           <img 
                             src={product.thumbnailUrl} 
                             alt={product.productName}
-                            className="w-14 h-14 rounded-lg object-cover"
+                            className="w-10 h-10 rounded-md object-cover shrink-0"
                           />
                         ) : (
-                          <div className="w-14 h-14 rounded-lg bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                            <Package className="w-7 h-7 text-gray-400" />
+                          <div className="w-10 h-10 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center shrink-0">
+                            <Package className="w-5 h-5 text-gray-400" />
                           </div>
                         )}
-                      </div>
-
-                      <div className="flex-1">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <h4 className="font-semibold text-gray-900 dark:text-white text-lg">
-                            {product.productName}
-                          </h4>
-                          {product.priority === 'high' && (
-                            <Badge variant="destructive" className="shrink-0">
-                              <AlertTriangle className="w-3 h-3 mr-1" />
-                              High Demand
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-4 text-sm">
-                          <span className="text-green-600 dark:text-green-400 font-medium">
-                            <ArrowDownToLine className="w-4 h-4 inline mr-1" />
-                            {product.totalInbound} Total In
-                          </span>
-                          <span className="text-red-600 dark:text-red-400 font-medium">
-                            <ArrowUpFromLine className="w-4 h-4 inline mr-1" />
-                            {product.totalOutbound} Total Out
-                          </span>
-                          <Badge variant={product.netChange >= 0 ? "default" : "destructive"}>
-                            Net: {product.netChange >= 0 ? '+' : ''}{product.netChange}
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-5 gap-2">
-                      {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
-                        const sizeData = product.sizes.find(s => s.size === size);
-                        return (
-                          <div 
-                            key={size}
-                            className={`rounded-lg p-2 text-center ${
-                              sizeData ? 'bg-white dark:bg-gray-700' : 'bg-gray-100/50 dark:bg-gray-900/30'
-                            }`}
-                            data-testid={`movement-size-${product.productId}-${size}`}
-                          >
-                            <p className="text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{size}</p>
-                            {sizeData ? (
-                              <>
-                                <div className="flex justify-center items-center gap-1 text-green-600 dark:text-green-400 text-xs">
-                                  <ArrowDownToLine className="w-3 h-3" />
-                                  <span className="font-semibold">{sizeData.inbound}</span>
-                                </div>
-                                <div className="flex justify-center items-center gap-1 text-red-600 dark:text-red-400 text-xs">
-                                  <ArrowUpFromLine className="w-3 h-3" />
-                                  <span className="font-semibold">{sizeData.outbound}</span>
-                                </div>
-                                <p className={`text-xs font-medium mt-1 ${
-                                  sizeData.netChange > 0 ? 'text-green-600' : 
-                                  sizeData.netChange < 0 ? 'text-red-600' : 
-                                  'text-gray-500'
-                                }`}>
-                                  {sizeData.netChange >= 0 ? '+' : ''}{sizeData.netChange}
-                                </p>
-                              </>
-                            ) : (
-                              <p className="text-gray-400 dark:text-gray-600 text-xs">-</p>
+                        
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium text-gray-900 dark:text-white truncate">
+                              {product.productName}
+                            </p>
+                            {product.priority === 'high' && (
+                              <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
                             )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-green-600">+{product.totalInbound}</span>
+                            <span className="text-red-600">-{product.totalOutbound}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
+                            const sizeData = product.sizes.find(s => s.size === size);
+                            return (
+                              <div 
+                                key={size}
+                                className={`w-10 h-10 rounded text-center flex flex-col items-center justify-center ${
+                                  sizeData ? 'bg-white dark:bg-gray-700' : 'bg-gray-200/50 dark:bg-gray-900/30'
+                                }`}
+                              >
+                                <span className="text-[10px] text-gray-500 dark:text-gray-400">{size}</span>
+                                {sizeData ? (
+                                  <span className={`text-xs font-bold ${
+                                    sizeData.netChange > 0 ? 'text-green-600' : 
+                                    sizeData.netChange < 0 ? 'text-red-600' : 
+                                    'text-gray-600 dark:text-gray-300'
+                                  }`}>
+                                    {sizeData.netChange >= 0 ? '+' : ''}{sizeData.netChange}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-300 dark:text-gray-600 text-xs">-</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <Badge 
+                          variant={product.netChange >= 0 ? "default" : "destructive"} 
+                          className="shrink-0"
+                        >
+                          {product.netChange >= 0 ? '+' : ''}{product.netChange}
+                        </Badge>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             )}
           </Card>
