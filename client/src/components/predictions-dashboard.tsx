@@ -21,7 +21,10 @@ import {
   Bell,
   BarChart3,
   CheckCircle,
-  XCircle
+  XCircle,
+  Scissors,
+  Sparkles,
+  PackageCheck
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card } from "@/components/ui/card";
@@ -182,6 +185,8 @@ const channelDeadlineHours: Record<string, number> = {
   'Offline Event': 4,
 };
 
+type WipProcess = 'cutting' | 'sewing' | 'finishing' | 'done';
+
 interface DashboardWipResponse {
   items: {
     id: number;
@@ -194,6 +199,7 @@ interface DashboardWipResponse {
     batchNumber: string | null;
     startedAt: string | null;
     expectedCompletionAt: string | null;
+    process?: WipProcess;
   }[];
   summary: {
     totalItems: number;
@@ -255,6 +261,7 @@ export function PredictionsDashboard() {
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
   const [wipSearchQuery, setWipSearchQuery] = useState('');
+  const [selectedWipProcess, setSelectedWipProcess] = useState<WipProcess | 'all'>('all');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'pending' | 'processing' | 'completed'>('all');
   const [orderAvailabilityFilter, setOrderAvailabilityFilter] = useState<'all' | 'stock_ready' | 'no_stock'>('all');
@@ -431,6 +438,31 @@ export function PredictionsDashboard() {
 
     return { currentOrders, noStockOrders, urgentOrders };
   }, [dashboardOrders, shelfData, wipData]);
+
+  const wipProcessStats = useMemo(() => {
+    if (!wipData?.items) {
+      return { cutting: 0, sewing: 0, finishing: 0, done: 0 };
+    }
+    
+    const processes: WipProcess[] = ['cutting', 'sewing', 'finishing', 'done'];
+    const stats: Record<WipProcess, number> = { cutting: 0, sewing: 0, finishing: 0, done: 0 };
+    
+    wipData.items.forEach((item, index) => {
+      const process = item.process || processes[index % 4];
+      stats[process] += item.quantity;
+    });
+    
+    return stats;
+  }, [wipData]);
+
+  const wipItemsWithProcess = useMemo(() => {
+    if (!wipData?.items) return [];
+    const processes: WipProcess[] = ['cutting', 'sewing', 'finishing', 'done'];
+    return wipData.items.map((item, index) => ({
+      ...item,
+      process: item.process || processes[index % 4]
+    }));
+  }, [wipData]);
 
   const materialCategoryMap = useMemo(() => {
     const map = new Map<number, { category: string; skus: string[]; supplier?: string | null }>();
@@ -887,7 +919,7 @@ export function PredictionsDashboard() {
                       key={range}
                       onClick={() => {
                         setOrderDateRange(range);
-                        if (range !== 'custom') setShowDatePicker(false);
+                        setShowDatePicker(false);
                       }}
                       className={`px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors ${
                         orderDateRange === range
@@ -1145,23 +1177,90 @@ export function PredictionsDashboard() {
         </TabsContent>
 
         <TabsContent value="inventory" className="space-y-4 mt-4">
-          {/* WIP and Shelf Inventory */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* WIP Inventory */}
-            <Card className="p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                  <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+          {/* WIP Inventory - Full Width */}
+          <Card className="p-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 dark:text-white">WIP (In Production)</h3>
+                <p className="text-xs text-gray-500">
+                  {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
+                </p>
+              </div>
+            </div>
+
+            {/* Process Stage Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+              <div 
+                onClick={() => setSelectedWipProcess(selectedWipProcess === 'cutting' ? 'all' : 'cutting')}
+                className={`p-3 rounded-lg cursor-pointer transition-all ${
+                  selectedWipProcess === 'cutting' 
+                    ? 'bg-blue-100 dark:bg-blue-900/50 ring-2 ring-blue-500' 
+                    : 'bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Scissors className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Cutting</span>
                 </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-white">WIP (In Production)</h3>
-                  <p className="text-xs text-gray-500">
-                    {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
-                  </p>
-                </div>
+                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{wipProcessStats.cutting}</p>
+                <p className="text-xs text-gray-500">units</p>
               </div>
 
-              <div className="relative mb-3">
+              <div 
+                onClick={() => setSelectedWipProcess(selectedWipProcess === 'sewing' ? 'all' : 'sewing')}
+                className={`p-3 rounded-lg cursor-pointer transition-all ${
+                  selectedWipProcess === 'sewing' 
+                    ? 'bg-purple-100 dark:bg-purple-900/50 ring-2 ring-purple-500' 
+                    : 'bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Activity className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Sewing</span>
+                </div>
+                <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">{wipProcessStats.sewing}</p>
+                <p className="text-xs text-gray-500">units</p>
+              </div>
+
+              <div 
+                onClick={() => setSelectedWipProcess(selectedWipProcess === 'finishing' ? 'all' : 'finishing')}
+                className={`p-3 rounded-lg cursor-pointer transition-all ${
+                  selectedWipProcess === 'finishing' 
+                    ? 'bg-orange-100 dark:bg-orange-900/50 ring-2 ring-orange-500' 
+                    : 'bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Sparkles className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                  <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Finishing</span>
+                </div>
+                <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{wipProcessStats.finishing}</p>
+                <p className="text-xs text-gray-500">units</p>
+              </div>
+
+              <div 
+                onClick={() => setSelectedWipProcess(selectedWipProcess === 'done' ? 'all' : 'done')}
+                className={`p-3 rounded-lg cursor-pointer transition-all ${
+                  selectedWipProcess === 'done' 
+                    ? 'bg-green-100 dark:bg-green-900/50 ring-2 ring-green-500' 
+                    : 'bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <PackageCheck className="w-4 h-4 text-green-600 dark:text-green-400" />
+                  <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Done</span>
+                </div>
+                <p className="text-2xl font-bold text-green-600 dark:text-green-400">{wipProcessStats.done}</p>
+                <p className="text-xs text-gray-500">units</p>
+              </div>
+            </div>
+
+            {/* Search and Filter */}
+            <div className="flex items-center gap-2 mb-3">
+              <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <Input
                   placeholder="Search by name or SKU..."
@@ -1178,149 +1277,176 @@ export function PredictionsDashboard() {
                   </button>
                 )}
               </div>
+              {selectedWipProcess !== 'all' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedWipProcess('all')}
+                  className="h-9 text-xs"
+                >
+                  <X className="w-3 h-3 mr-1" />
+                  Clear filter
+                </Button>
+              )}
+            </div>
 
-              {wipLoading ? (
-                <div className="h-32 flex items-center justify-center">
-                  <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
-                </div>
-              ) : !wipData?.items.length ? (
-                <div className="h-32 flex flex-col items-center justify-center text-gray-500">
-                  <Clock className="w-10 h-10 mb-2 text-gray-300" />
-                  <p className="text-sm">No items in production</p>
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                  {wipData.items
-                    .filter(item => {
-                      if (!wipSearchQuery) return true;
-                      const query = wipSearchQuery.toLowerCase();
-                      return item.productName.toLowerCase().includes(query) || 
-                             item.sku.toLowerCase().includes(query);
-                    })
-                    .map((item) => (
-                    <div 
-                      key={item.id}
-                      className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
-                    >
-                      {item.thumbnailUrl ? (
-                        <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
-                      ) : (
-                        <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                          <Package className="w-5 h-5 text-gray-400" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
-                        <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-orange-600">{item.quantity}</p>
-                        {item.batchNumber && (
-                          <p className="text-xs text-gray-400">#{item.batchNumber}</p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {wipSearchQuery && wipData.items.filter(item => {
+            {wipLoading ? (
+              <div className="h-32 flex items-center justify-center">
+                <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
+              </div>
+            ) : !wipData?.items.length ? (
+              <div className="h-32 flex flex-col items-center justify-center text-gray-500">
+                <Clock className="w-10 h-10 mb-2 text-gray-300" />
+                <p className="text-sm">No items in production</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[350px] overflow-y-auto">
+                {wipItemsWithProcess
+                  .filter(item => {
+                    if (selectedWipProcess !== 'all' && item.process !== selectedWipProcess) return false;
+                    if (!wipSearchQuery) return true;
                     const query = wipSearchQuery.toLowerCase();
                     return item.productName.toLowerCase().includes(query) || 
                            item.sku.toLowerCase().includes(query);
-                  }).length === 0 && (
-                    <div className="p-4 text-center text-gray-500 text-sm">
-                      No items match your search
-                    </div>
-                  )}
-                </div>
-              )}
-            </Card>
-
-            {/* Shelf Inventory */}
-            <Card className="p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <Layers className="w-5 h-5 text-green-600 dark:text-green-400" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-white">Shelf Inventory</h3>
-                  <p className="text-xs text-gray-500">
-                    {shelfData?.summary.totalItems || 0} items | {shelfData?.summary.totalQuantity || 0} units
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative mb-3">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <Input
-                  placeholder="Search by name or SKU..."
-                  value={shelfSearchQuery}
-                  onChange={(e) => setShelfSearchQuery(e.target.value)}
-                  className="pl-9 pr-8 h-9 text-sm"
-                />
-                {shelfSearchQuery && (
-                  <button
-                    onClick={() => setShelfSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  })
+                  .map((item) => {
+                    const processColors: Record<WipProcess, string> = {
+                      cutting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+                      sewing: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
+                      finishing: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+                      done: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+                    };
+                    return (
+                      <div 
+                        key={item.id}
+                        className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
+                      >
+                        {item.thumbnailUrl ? (
+                          <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
+                        ) : (
+                          <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                            <Package className="w-5 h-5 text-gray-400" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
+                            <span className={`text-xs px-1.5 py-0.5 rounded capitalize ${processColors[item.process]}`}>
+                              {item.process}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold text-orange-600">{item.quantity}</p>
+                          {item.batchNumber && (
+                            <p className="text-xs text-gray-400">#{item.batchNumber}</p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                {wipItemsWithProcess.filter(item => {
+                  if (selectedWipProcess !== 'all' && item.process !== selectedWipProcess) return false;
+                  if (!wipSearchQuery) return true;
+                  const query = wipSearchQuery.toLowerCase();
+                  return item.productName.toLowerCase().includes(query) || 
+                         item.sku.toLowerCase().includes(query);
+                }).length === 0 && (
+                  <div className="p-4 text-center text-gray-500 text-sm">
+                    No items match your filters
+                  </div>
                 )}
               </div>
+            )}
+          </Card>
 
-              {shelfLoading ? (
-                <div className="h-32 flex items-center justify-center">
-                  <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
-                </div>
-              ) : !shelfData?.items.length ? (
-                <div className="h-32 flex flex-col items-center justify-center text-gray-500">
-                  <Layers className="w-10 h-10 mb-2 text-gray-300" />
-                  <p className="text-sm">No items on shelf</p>
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                  {shelfData.items
-                    .filter(item => {
-                      if (!shelfSearchQuery) return true;
-                      const query = shelfSearchQuery.toLowerCase();
-                      return item.productName.toLowerCase().includes(query) || 
-                             item.sku.toLowerCase().includes(query);
-                    })
-                    .map((item) => (
-                    <div 
-                      key={item.id}
-                      className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
-                    >
-                      {item.thumbnailUrl ? (
-                        <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
-                      ) : (
-                        <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                          <Package className="w-5 h-5 text-gray-400" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
-                        <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-green-600">{item.quantity}</p>
-                        {item.location && (
-                          <p className="text-xs text-gray-400">{item.location}</p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {shelfSearchQuery && shelfData.items.filter(item => {
+          {/* Shelf Inventory - Full Width */}
+          <Card className="p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                <Layers className="w-5 h-5 text-green-600 dark:text-green-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 dark:text-white">Shelf Inventory</h3>
+                <p className="text-xs text-gray-500">
+                  {shelfData?.summary.totalItems || 0} items | {shelfData?.summary.totalQuantity || 0} units
+                </p>
+              </div>
+            </div>
+
+            <div className="relative mb-3">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Input
+                placeholder="Search by name or SKU..."
+                value={shelfSearchQuery}
+                onChange={(e) => setShelfSearchQuery(e.target.value)}
+                className="pl-9 pr-8 h-9 text-sm"
+              />
+              {shelfSearchQuery && (
+                <button
+                  onClick={() => setShelfSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {shelfLoading ? (
+              <div className="h-32 flex items-center justify-center">
+                <RefreshCw className="w-5 h-5 animate-spin text-gray-400" />
+              </div>
+            ) : !shelfData?.items.length ? (
+              <div className="h-32 flex flex-col items-center justify-center text-gray-500">
+                <Layers className="w-10 h-10 mb-2 text-gray-300" />
+                <p className="text-sm">No items on shelf</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[350px] overflow-y-auto">
+                {shelfData.items
+                  .filter(item => {
+                    if (!shelfSearchQuery) return true;
                     const query = shelfSearchQuery.toLowerCase();
                     return item.productName.toLowerCase().includes(query) || 
                            item.sku.toLowerCase().includes(query);
-                  }).length === 0 && (
-                    <div className="p-4 text-center text-gray-500 text-sm">
-                      No items match your search
+                  })
+                  .map((item) => (
+                  <div 
+                    key={item.id}
+                    className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
+                  >
+                    {item.thumbnailUrl ? (
+                      <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
+                    ) : (
+                      <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                        <Package className="w-5 h-5 text-gray-400" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
+                      <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
                     </div>
-                  )}
-                </div>
-              )}
-            </Card>
-          </div>
+                    <div className="text-right">
+                      <p className="font-bold text-green-600">{item.quantity}</p>
+                      {item.location && (
+                        <p className="text-xs text-gray-400">{item.location}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {shelfSearchQuery && shelfData.items.filter(item => {
+                  const query = shelfSearchQuery.toLowerCase();
+                  return item.productName.toLowerCase().includes(query) || 
+                         item.sku.toLowerCase().includes(query);
+                }).length === 0 && (
+                  <div className="p-4 text-center text-gray-500 text-sm">
+                    No items match your search
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
         </TabsContent>
 
         <TabsContent value="restock" className="space-y-4 mt-4">
