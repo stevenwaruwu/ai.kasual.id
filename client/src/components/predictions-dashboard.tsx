@@ -235,6 +235,7 @@ export function PredictionsDashboard() {
   const [productLookupQuery, setProductLookupQuery] = useState('');
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
+  const [wipSearchQuery, setWipSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     priority: "all",
@@ -941,7 +942,7 @@ export function PredictionsDashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* WIP Inventory */}
             <Card className="p-4">
-              <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center gap-3 mb-3">
                 <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
                   <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                 </div>
@@ -951,6 +952,24 @@ export function PredictionsDashboard() {
                     {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
                   </p>
                 </div>
+              </div>
+
+              <div className="relative mb-3">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Search by name or SKU..."
+                  value={wipSearchQuery}
+                  onChange={(e) => setWipSearchQuery(e.target.value)}
+                  className="pl-9 pr-8 h-9 text-sm"
+                />
+                {wipSearchQuery && (
+                  <button
+                    onClick={() => setWipSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               {wipLoading ? (
@@ -964,7 +983,14 @@ export function PredictionsDashboard() {
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                  {wipData.items.map((item) => (
+                  {wipData.items
+                    .filter(item => {
+                      if (!wipSearchQuery) return true;
+                      const query = wipSearchQuery.toLowerCase();
+                      return item.productName.toLowerCase().includes(query) || 
+                             item.sku.toLowerCase().includes(query);
+                    })
+                    .map((item) => (
                     <div 
                       key={item.id}
                       className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
@@ -988,6 +1014,15 @@ export function PredictionsDashboard() {
                       </div>
                     </div>
                   ))}
+                  {wipSearchQuery && wipData.items.filter(item => {
+                    const query = wipSearchQuery.toLowerCase();
+                    return item.productName.toLowerCase().includes(query) || 
+                           item.sku.toLowerCase().includes(query);
+                  }).length === 0 && (
+                    <div className="p-4 text-center text-gray-500 text-sm">
+                      No items match your search
+                    </div>
+                  )}
                 </div>
               )}
             </Card>
