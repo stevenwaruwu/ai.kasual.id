@@ -25,7 +25,9 @@ import {
   Scissors,
   Sparkles,
   PackageCheck,
-  ClipboardList
+  ClipboardList,
+  LayoutGrid,
+  List
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card } from "@/components/ui/card";
@@ -264,6 +266,7 @@ export function PredictionsDashboard() {
   const [shelfCategoryFilter, setShelfCategoryFilter] = useState('all');
   const [shelfDateFilter, setShelfDateFilter] = useState<Date | null>(null);
   const [showShelfDatePicker, setShowShelfDatePicker] = useState(false);
+  const [shelfViewMode, setShelfViewMode] = useState<'card' | 'list'>('card');
   const [wipSearchQuery, setWipSearchQuery] = useState('');
   const [selectedWipProcess, setSelectedWipProcess] = useState<WipProcess | 'all'>('all');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -1520,6 +1523,31 @@ export function PredictionsDashboard() {
                 Clear
               </Button>
             )}
+            {/* View Toggle */}
+            <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+              <button
+                onClick={() => setShelfViewMode('card')}
+                className={`px-2.5 py-1.5 transition-colors ${
+                  shelfViewMode === 'card'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                title="Card view"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setShelfViewMode('list')}
+                className={`px-2.5 py-1.5 transition-colors ${
+                  shelfViewMode === 'list'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                title="List view"
+              >
+                <List className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Date filter indicator */}
@@ -1601,82 +1629,145 @@ export function PredictionsDashboard() {
                     const restockInfo = productRestockData.find(r => r.productId === product.productId);
                     const needsRestock = restockInfo && (restockInfo.totalRestockQty > 0 || restockInfo.priority === 'critical' || restockInfo.priority === 'low');
 
-                    return (
-                      <Card 
-                        key={product.productId}
-                        className="p-4 hover:shadow-md transition-shadow"
-                      >
-                        <div className="flex items-start gap-4">
-                          {product.thumbnailUrl ? (
-                            <img 
-                              src={product.thumbnailUrl} 
-                              alt={product.productName}
-                              className="w-16 h-16 rounded-lg object-cover shrink-0"
-                            />
-                          ) : (
-                            <div className="w-16 h-16 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
-                              <Package className="w-8 h-8 text-gray-400" />
-                            </div>
-                          )}
-                          
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h4 className="font-semibold text-gray-900 dark:text-white text-lg">
-                                  {product.productName}
-                                </h4>
-                                <Badge variant="outline" className="border-green-500 text-green-600">
-                                  {product.totalStock} units
-                                </Badge>
-                                {needsRestock && (
-                                  <Badge variant="destructive">
-                                    <AlertTriangle className="w-3 h-3 mr-1" />
-                                    Needs Restock
+                    // Card View
+                    if (shelfViewMode === 'card') {
+                      return (
+                        <Card 
+                          key={product.productId}
+                          className="p-4 hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex items-start gap-4">
+                            {product.thumbnailUrl ? (
+                              <img 
+                                src={product.thumbnailUrl} 
+                                alt={product.productName}
+                                className="w-16 h-16 rounded-lg object-cover shrink-0"
+                              />
+                            ) : (
+                              <div className="w-16 h-16 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
+                                <Package className="w-8 h-8 text-gray-400" />
+                              </div>
+                            )}
+                            
+                            <div className="flex-1 min-w-0">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h4 className="font-semibold text-gray-900 dark:text-white text-lg">
+                                    {product.productName}
+                                  </h4>
+                                  <Badge variant="outline" className="border-green-500 text-green-600">
+                                    {product.totalStock} units
                                   </Badge>
-                                )}
+                                  {needsRestock && (
+                                    <Badge variant="destructive">
+                                      <AlertTriangle className="w-3 h-3 mr-1" />
+                                      Needs Restock
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              <div className="grid grid-cols-5 gap-2">
+                                {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
+                                  const sizeData = product.sizes.find(s => s.size === size);
+                                  const restockSizeData = restockInfo?.sizes.find(s => s.size === size);
+                                  return (
+                                    <div 
+                                      key={size}
+                                      className={`rounded-lg p-3 text-center ${
+                                        sizeData ? 'bg-gray-50 dark:bg-gray-800/50' : 'bg-gray-100/50 dark:bg-gray-900/30'
+                                      }`}
+                                    >
+                                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{size}</p>
+                                      {sizeData ? (
+                                        <>
+                                          <p className={`font-bold text-lg ${
+                                            sizeData.quantity < 20 ? 'text-red-600' : 
+                                            sizeData.quantity < 50 ? 'text-orange-600' : 
+                                            'text-gray-900 dark:text-white'
+                                          }`}>
+                                            {sizeData.quantity}
+                                          </p>
+                                          {sizeData.location && (
+                                            <p className="text-xs text-gray-400">{sizeData.location}</p>
+                                          )}
+                                          {restockSizeData && restockSizeData.restockQty > 0 && (
+                                            <p className="text-xs text-green-600 dark:text-green-400 font-medium">
+                                              +{restockSizeData.restockQty}
+                                            </p>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <p className="text-gray-400 dark:text-gray-600 text-sm">-</p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
                               </div>
                             </div>
-                            
-                            <div className="grid grid-cols-5 gap-2">
-                              {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
-                                const sizeData = product.sizes.find(s => s.size === size);
-                                const restockSizeData = restockInfo?.sizes.find(s => s.size === size);
-                                return (
-                                  <div 
-                                    key={size}
-                                    className={`rounded-lg p-3 text-center ${
-                                      sizeData ? 'bg-gray-50 dark:bg-gray-800/50' : 'bg-gray-100/50 dark:bg-gray-900/30'
-                                    }`}
-                                  >
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{size}</p>
-                                    {sizeData ? (
-                                      <>
-                                        <p className={`font-bold text-lg ${
-                                          sizeData.quantity < 20 ? 'text-red-600' : 
-                                          sizeData.quantity < 50 ? 'text-orange-600' : 
-                                          'text-gray-900 dark:text-white'
-                                        }`}>
-                                          {sizeData.quantity}
-                                        </p>
-                                        {sizeData.location && (
-                                          <p className="text-xs text-gray-400">{sizeData.location}</p>
-                                        )}
-                                        {restockSizeData && restockSizeData.restockQty > 0 && (
-                                          <p className="text-xs text-green-600 dark:text-green-400 font-medium">
-                                            +{restockSizeData.restockQty}
-                                          </p>
-                                        )}
-                                      </>
-                                    ) : (
-                                      <p className="text-gray-400 dark:text-gray-600 text-sm">-</p>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
+                          </div>
+                        </Card>
+                      );
+                    }
+
+                    // List View
+                    return (
+                      <div 
+                        key={product.productId}
+                        className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                      >
+                        {product.thumbnailUrl ? (
+                          <img 
+                            src={product.thumbnailUrl} 
+                            alt={product.productName}
+                            className="w-10 h-10 rounded-md object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center shrink-0">
+                            <Package className="w-5 h-5 text-gray-400" />
+                          </div>
+                        )}
+                        
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium text-gray-900 dark:text-white truncate">
+                              {product.productName}
+                            </p>
+                            {needsRestock && (
+                              <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+                            )}
                           </div>
                         </div>
-                      </Card>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
+                            const sizeData = product.sizes.find(s => s.size === size);
+                            return (
+                              <div 
+                                key={size}
+                                className={`w-10 h-10 rounded text-center flex flex-col items-center justify-center ${
+                                  sizeData ? 'bg-white dark:bg-gray-700' : 'bg-gray-200/50 dark:bg-gray-900/30'
+                                }`}
+                                title={sizeData?.location || undefined}
+                              >
+                                <span className="text-[10px] text-gray-500 dark:text-gray-400">{size}</span>
+                                <span className={`text-sm font-bold ${
+                                  !sizeData ? 'text-gray-300 dark:text-gray-600' :
+                                  sizeData.quantity < 20 ? 'text-red-600' : 
+                                  sizeData.quantity < 50 ? 'text-orange-600' : 
+                                  'text-gray-900 dark:text-white'
+                                }`}>
+                                  {sizeData ? sizeData.quantity : '-'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <Badge variant="outline" className="border-green-500 text-green-600 shrink-0">
+                          {product.totalStock}
+                        </Badge>
+                      </div>
                     );
                   });
               })()}
