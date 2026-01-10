@@ -726,21 +726,21 @@ export function PredictionsDashboard() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="dashboard" data-testid="tab-dashboard">
-            <Layers className="w-4 h-4 mr-2" />
-            Dashboard
+          <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex items-center gap-1.5">
+            <BarChart3 className="w-4 h-4" />
+            <span>Dashboard</span>
           </TabsTrigger>
-          <TabsTrigger value="restock" data-testid="tab-restock">
-            <ShoppingCart className="w-4 h-4 mr-2" />
-            Restock
+          <TabsTrigger value="restock" data-testid="tab-restock" className="flex items-center gap-1.5">
+            <ShoppingCart className="w-4 h-4" />
+            <span>Restock</span>
           </TabsTrigger>
-          <TabsTrigger value="movements" data-testid="tab-movements">
-            <Activity className="w-4 h-4 mr-2" />
-            Movements
+          <TabsTrigger value="movements" data-testid="tab-movements" className="flex items-center gap-1.5">
+            <ArrowUpDown className="w-4 h-4" />
+            <span>Movements</span>
           </TabsTrigger>
-          <TabsTrigger value="trends" data-testid="tab-trends">
-            <TrendingUp className="w-4 h-4 mr-2" />
-            Trends
+          <TabsTrigger value="trends" data-testid="tab-trends" className="flex items-center gap-1.5">
+            <TrendingUp className="w-4 h-4" />
+            <span>Trends</span>
           </TabsTrigger>
         </TabsList>
 
