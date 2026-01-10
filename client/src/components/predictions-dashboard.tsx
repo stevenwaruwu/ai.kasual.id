@@ -234,6 +234,7 @@ export function PredictionsDashboard() {
   const [orderDateRange, setOrderDateRange] = useState<'week' | 'month' | '3months' | 'all'>('month');
   const [productLookupQuery, setProductLookupQuery] = useState('');
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
+  const [shelfSearchQuery, setShelfSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     priority: "all",
@@ -993,7 +994,7 @@ export function PredictionsDashboard() {
 
             {/* Shelf Inventory */}
             <Card className="p-4">
-              <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center gap-3 mb-3">
                 <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
                   <Layers className="w-5 h-5 text-green-600 dark:text-green-400" />
                 </div>
@@ -1003,6 +1004,24 @@ export function PredictionsDashboard() {
                     {shelfData?.summary.totalItems || 0} items | {shelfData?.summary.totalQuantity || 0} units
                   </p>
                 </div>
+              </div>
+
+              <div className="relative mb-3">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Search by name or SKU..."
+                  value={shelfSearchQuery}
+                  onChange={(e) => setShelfSearchQuery(e.target.value)}
+                  className="pl-9 pr-8 h-9 text-sm"
+                />
+                {shelfSearchQuery && (
+                  <button
+                    onClick={() => setShelfSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               {shelfLoading ? (
@@ -1016,7 +1035,14 @@ export function PredictionsDashboard() {
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[250px] overflow-y-auto">
-                  {shelfData.items.map((item) => (
+                  {shelfData.items
+                    .filter(item => {
+                      if (!shelfSearchQuery) return true;
+                      const query = shelfSearchQuery.toLowerCase();
+                      return item.productName.toLowerCase().includes(query) || 
+                             item.sku.toLowerCase().includes(query);
+                    })
+                    .map((item) => (
                     <div 
                       key={item.id}
                       className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
@@ -1040,6 +1066,15 @@ export function PredictionsDashboard() {
                       </div>
                     </div>
                   ))}
+                  {shelfSearchQuery && shelfData.items.filter(item => {
+                    const query = shelfSearchQuery.toLowerCase();
+                    return item.productName.toLowerCase().includes(query) || 
+                           item.sku.toLowerCase().includes(query);
+                  }).length === 0 && (
+                    <div className="p-4 text-center text-gray-500 text-sm">
+                      No items match your search
+                    </div>
+                  )}
                 </div>
               )}
             </Card>
