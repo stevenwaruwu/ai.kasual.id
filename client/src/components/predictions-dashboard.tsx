@@ -996,6 +996,11 @@ export function PredictionsDashboard() {
                             >
                               {order.status}
                             </Badge>
+                            {order.customerName && (
+                              <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">
+                                {order.customerName}
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-2">
                             <Badge variant="outline" className="text-xs">{order.channel}</Badge>

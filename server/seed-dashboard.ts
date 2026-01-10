@@ -34,6 +34,19 @@ export async function seedDashboardData() {
   const channels = [...salesChannels];
   const statuses = ['pending', 'processing', 'completed', 'completed', 'completed'];
 
+  const customerNames = [
+    'Andi Wijaya', 'Siti Rahayu', 'Budi Santoso', 'Dewi Lestari', 'Rizky Pratama',
+    'Ayu Kartini', 'Hendra Kusuma', 'Maya Putri', 'Agus Setiawan', 'Rina Wati',
+    'Dian Purnama', 'Bayu Nugroho', 'Lia Permata', 'Fajar Hidayat', 'Nita Sari',
+    'Rudi Hartono', 'Wulan Cahyani', 'Yoga Prasetyo', 'Indah Melati', 'Arif Rahman',
+    'Sarah Chen', 'Michael Tan', 'Emma Wong', 'David Lee', 'Jessica Lim',
+    'Kevin Ng', 'Michelle Ong', 'Bryan Koh', 'Amanda Teo', 'Ryan Goh',
+    'Putri Handayani', 'Ahmad Fauzi', 'Nurul Aisyah', 'Bambang Suryadi', 'Mega Wulandari',
+    'Eko Prasetyo', 'Fitri Maharani', 'Gilang Ramadhan', 'Hani Safitri', 'Irwan Hakim',
+    'Joko Widodo', 'Kartika Dewi', 'Lukman Hakim', 'Mira Anggraini', 'Nanda Putra',
+    'Oktavia Sari', 'Pandu Wibowo', 'Qori Amalia', 'Reza Pahlevi', 'Sinta Maharani'
+  ];
+
   const sampleOrders: {
     orderNumber: string;
     channel: string;
@@ -57,7 +70,7 @@ export async function seedDashboardData() {
       channel,
       status,
       totalAmount: Math.floor(Math.random() * 500000) + 50000,
-      customerName: `Customer ${i + 1}`,
+      customerName: customerNames[i % customerNames.length],
       orderDate,
       completedAt: status === 'completed' ? new Date(orderDate.getTime() + Math.random() * 3 * 24 * 60 * 60 * 1000) : null,
     });
