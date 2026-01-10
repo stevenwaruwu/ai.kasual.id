@@ -236,6 +236,10 @@ export function PredictionsDashboard() {
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
   const [wipSearchQuery, setWipSearchQuery] = useState('');
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'pending' | 'processing' | 'completed'>('all');
+  const [orderAvailabilityFilter, setOrderAvailabilityFilter] = useState<'all' | 'stock_ready' | 'no_stock'>('all');
+  const [orderChannelFilter, setOrderChannelFilter] = useState<string>('all');
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     priority: "all",
@@ -830,7 +834,7 @@ export function PredictionsDashboard() {
 
           {/* Orders Section */}
           <Card className="p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
                   <ShoppingCart className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -860,6 +864,87 @@ export function PredictionsDashboard() {
               </div>
             </div>
 
+            {/* Search and Filters */}
+            <div className="space-y-3 mb-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Search by order ID..."
+                  value={orderSearchQuery}
+                  onChange={(e) => setOrderSearchQuery(e.target.value)}
+                  className="pl-9 pr-8 h-9 text-sm"
+                />
+                {orderSearchQuery && (
+                  <button
+                    onClick={() => setOrderSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              
+              <div className="flex flex-wrap gap-2">
+                <Select value={orderStatusFilter} onValueChange={(v: 'all' | 'pending' | 'processing' | 'completed') => setOrderStatusFilter(v)}>
+                  <SelectTrigger className="w-[130px] h-8 text-xs">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="processing">Processing</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={orderAvailabilityFilter} onValueChange={(v: 'all' | 'stock_ready' | 'no_stock') => setOrderAvailabilityFilter(v)}>
+                  <SelectTrigger className="w-[130px] h-8 text-xs">
+                    <SelectValue placeholder="Availability" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Stock</SelectItem>
+                    <SelectItem value="stock_ready">Stock Ready</SelectItem>
+                    <SelectItem value="no_stock">No Stock</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={orderChannelFilter} onValueChange={setOrderChannelFilter}>
+                  <SelectTrigger className="w-[130px] h-8 text-xs">
+                    <SelectValue placeholder="Channel" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Channels</SelectItem>
+                    <SelectItem value="Shopee A">Shopee A</SelectItem>
+                    <SelectItem value="Shopee B">Shopee B</SelectItem>
+                    <SelectItem value="Shopee SG">Shopee SG</SelectItem>
+                    <SelectItem value="Shopee MY">Shopee MY</SelectItem>
+                    <SelectItem value="TikTok">TikTok</SelectItem>
+                    <SelectItem value="Lazada">Lazada</SelectItem>
+                    <SelectItem value="Own Website">Own Website</SelectItem>
+                    <SelectItem value="Blibli">Blibli</SelectItem>
+                    <SelectItem value="Offline Event">Offline Event</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {(orderSearchQuery || orderStatusFilter !== 'all' || orderAvailabilityFilter !== 'all' || orderChannelFilter !== 'all') && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs text-gray-500"
+                    onClick={() => {
+                      setOrderSearchQuery('');
+                      setOrderStatusFilter('all');
+                      setOrderAvailabilityFilter('all');
+                      setOrderChannelFilter('all');
+                    }}
+                  >
+                    <X className="w-3 h-3 mr-1" />
+                    Clear
+                  </Button>
+                )}
+              </div>
+            </div>
+
             {ordersLoading ? (
               <div className="h-48 flex items-center justify-center">
                 <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
@@ -871,7 +956,30 @@ export function PredictionsDashboard() {
               </div>
             ) : (
               <div className="space-y-3 max-h-[400px] overflow-y-auto">
-                {dashboardOrders.orders.map((order) => {
+                {dashboardOrders.orders
+                  .filter((order) => {
+                    if (orderSearchQuery && !order.orderNumber.toLowerCase().includes(orderSearchQuery.toLowerCase())) {
+                      return false;
+                    }
+                    if (orderStatusFilter !== 'all' && order.status !== orderStatusFilter) {
+                      return false;
+                    }
+                    if (orderChannelFilter !== 'all' && order.channel !== orderChannelFilter) {
+                      return false;
+                    }
+                    if (orderAvailabilityFilter !== 'all') {
+                      const allItemsHaveStock = order.items.every((item) => {
+                        const shelfItem = shelfData?.items.find(
+                          s => s.productName === item.productName && s.size === item.size
+                        );
+                        return shelfItem && shelfItem.quantity >= item.quantity;
+                      });
+                      if (orderAvailabilityFilter === 'stock_ready' && !allItemsHaveStock) return false;
+                      if (orderAvailabilityFilter === 'no_stock' && allItemsHaveStock) return false;
+                    }
+                    return true;
+                  })
+                  .map((order) => {
                   const shortOrderNum = order.orderNumber.slice(-8);
                   return (
                     <div 
@@ -934,6 +1042,25 @@ export function PredictionsDashboard() {
                     </div>
                   );
                 })}
+                {dashboardOrders.orders.filter((order) => {
+                  if (orderSearchQuery && !order.orderNumber.toLowerCase().includes(orderSearchQuery.toLowerCase())) return false;
+                  if (orderStatusFilter !== 'all' && order.status !== orderStatusFilter) return false;
+                  if (orderChannelFilter !== 'all' && order.channel !== orderChannelFilter) return false;
+                  if (orderAvailabilityFilter !== 'all') {
+                    const allItemsHaveStock = order.items.every((item) => {
+                      const shelfItem = shelfData?.items.find(s => s.productName === item.productName && s.size === item.size);
+                      return shelfItem && shelfItem.quantity >= item.quantity;
+                    });
+                    if (orderAvailabilityFilter === 'stock_ready' && !allItemsHaveStock) return false;
+                    if (orderAvailabilityFilter === 'no_stock' && allItemsHaveStock) return false;
+                  }
+                  return true;
+                }).length === 0 && (
+                  <div className="p-8 text-center text-gray-500">
+                    <ShoppingCart className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                    <p className="text-sm">No orders match your filters</p>
+                  </div>
+                )}
               </div>
             )}
           </Card>
