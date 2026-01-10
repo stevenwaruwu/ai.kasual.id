@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, BarChart3, Settings, DollarSign } from "lucide-react";
+import { Home, Sparkles, Settings, DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 
@@ -14,7 +14,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   
   const tabs = [
     { id: "home", path: "/", label: t('nav.inventory'), icon: Home },
-    { id: "analytics", path: "/analytics", label: t('nav.analytics'), icon: BarChart3 },
+    { id: "predictions", path: "/predictions", label: "Restock", icon: Sparkles },
     { id: "finance", path: "/finance", label: "Finance", icon: DollarSign },
     { id: "settings", path: "/settings", label: t('nav.settings'), icon: Settings },
   ];

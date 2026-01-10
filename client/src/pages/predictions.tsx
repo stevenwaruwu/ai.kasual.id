@@ -1,7 +1,6 @@
 import { PredictionsDashboard } from "@/components/predictions-dashboard";
 import { BottomNav } from "@/components/bottom-nav";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Brain, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useLocation } from "wouter";
 import { useState } from "react";
 
@@ -13,8 +12,8 @@ export default function Predictions() {
     setActiveTab(tab);
     if (tab === "home") {
       setLocation("/");
-    } else if (tab === "analytics") {
-      setLocation("/analytics");
+    } else if (tab === "finance") {
+      setLocation("/finance");
     } else if (tab === "settings") {
       setLocation("/settings");
     }
@@ -25,15 +24,6 @@ export default function Predictions() {
       <header className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg border-b border-gray-200 dark:border-gray-800 sticky top-0 z-50 px-4 py-3 mb-4">
         <div className="flex items-center justify-between max-w-6xl mx-auto">
           <div className="flex items-center space-x-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setLocation("/")}
-              className="rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800"
-              data-testid="button-back"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
             <div className="w-10 h-10 bg-gradient-to-br from-purple-600 via-blue-600 to-cyan-500 rounded-xl flex items-center justify-center shadow-lg">
               <Sparkles className="text-white w-5 h-5" />
             </div>
