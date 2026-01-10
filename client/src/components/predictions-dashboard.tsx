@@ -993,161 +993,121 @@ export function PredictionsDashboard() {
             </div>
           </div>
 
-          {/* Production Recommendations */}
+          {/* WIP Planning Recommendations */}
           <div className="flex gap-3">
             <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+              <Clock className="w-4 h-4 text-purple-600 dark:text-purple-400" />
             </div>
             <div className="flex-1 bg-purple-50 dark:bg-purple-900/20 rounded-2xl rounded-tl-md px-4 py-3 border border-purple-100 dark:border-purple-800/50">
               <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                <span className="font-medium text-purple-600 dark:text-purple-400">Production priority:</span>
+                <span className="font-medium text-purple-600 dark:text-purple-400">Need to plan for WIP:</span>
                 <span> </span>
               {(() => {
                 if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) {
-                  return <span className="text-gray-500">loading recommendations...</span>;
+                  return <span className="text-gray-500">loading...</span>;
                 }
                 
-                // Filter only pending orders
-                const pendingOrders = dashboardOrders.orders.filter(o => o.status === 'pending');
+                // Get all current orders (pending + processing)
+                const currentOrders = dashboardOrders.orders.filter(o => o.status === 'pending' || o.status === 'processing');
                 
-                if (pendingOrders.length === 0) {
-                  return <span className="text-green-600 dark:text-green-400 font-medium">no pending orders requiring immediate production!</span>;
+                if (currentOrders.length === 0) {
+                  return <span className="text-green-600 dark:text-green-400 font-medium">no active orders!</span>;
                 }
                 
-                // WIP stage completion factors (how likely to be available soon)
-                const wipCompletionFactor: Record<string, number> = {
-                  'planning': 0.1,
-                  'cutting': 0.25,
-                  'sewing': 0.5,
-                  'finishing': 0.75,
-                  'done': 1.0
-                };
-                
-                // Calculate demand from pending orders
-                const productionNeeds: Record<string, { 
+                // Find products from orders that have no shelf stock and not in WIP
+                const planningNeeds: Record<string, { 
                   product: string; 
                   size: string; 
-                  pendingDemand: number;
+                  orderDemand: number;
                   shelfQty: number;
-                  effectiveWipQty: number;
-                  deficit: number;
-                  pendingOrderCount: number;
+                  wipQty: number;
+                  needToPlan: number;
+                  orderCount: number;
                 }> = {};
                 
-                pendingOrders.forEach(order => {
+                currentOrders.forEach(order => {
                   order.items.forEach(item => {
                     const key = `${item.productName}-${item.size}`;
-                    if (!productionNeeds[key]) {
+                    if (!planningNeeds[key]) {
                       const shelfItem = shelfData.items.find(
                         s => s.productName === item.productName && s.size === item.size
                       );
-                      // Calculate effective WIP considering completion stages
                       const wipItems = wipData.items.filter(
                         w => w.productName === item.productName && w.size === item.size
                       );
-                      const effectiveWip = wipItems.reduce((sum, w) => {
-                        const factor = wipCompletionFactor[w.process || 'planning'] || 0.1;
-                        return sum + (w.quantity * factor);
-                      }, 0);
+                      const totalWipQty = wipItems.reduce((sum, w) => sum + w.quantity, 0);
                       
-                      productionNeeds[key] = {
+                      planningNeeds[key] = {
                         product: item.productName,
                         size: item.size,
-                        pendingDemand: 0,
+                        orderDemand: 0,
                         shelfQty: shelfItem?.quantity || 0,
-                        effectiveWipQty: Math.floor(effectiveWip),
-                        deficit: 0,
-                        pendingOrderCount: 0
+                        wipQty: totalWipQty,
+                        needToPlan: 0,
+                        orderCount: 0
                       };
                     }
-                    productionNeeds[key].pendingDemand += item.quantity;
-                    productionNeeds[key].pendingOrderCount += 1;
+                    planningNeeds[key].orderDemand += item.quantity;
+                    planningNeeds[key].orderCount += 1;
                   });
                 });
                 
-                // Calculate deficits
-                Object.values(productionNeeds).forEach(need => {
-                  const totalAvailable = need.shelfQty + need.effectiveWipQty;
-                  need.deficit = Math.max(need.pendingDemand - totalAvailable, 0);
+                // Calculate what needs to be planned: demand - shelf - wip
+                Object.values(planningNeeds).forEach(need => {
+                  const totalAvailable = need.shelfQty + need.wipQty;
+                  need.needToPlan = Math.max(need.orderDemand - totalAvailable, 0);
                 });
                 
-                // Sort by deficit (urgency) and filter items needing production
-                const urgentNeeds = Object.values(productionNeeds)
-                  .filter(n => n.deficit > 0)
-                  .sort((a, b) => b.deficit - a.deficit)
+                // Filter products that need planning (no shelf stock AND not enough in WIP)
+                const needsPlanning = Object.values(planningNeeds)
+                  .filter(n => n.shelfQty === 0 && n.needToPlan > 0)
+                  .sort((a, b) => b.orderDemand - a.orderDemand)
                   .slice(0, 5);
                 
-                if (urgentNeeds.length === 0) {
+                if (needsPlanning.length === 0) {
                   return (
-                    <>
-                      <span className="text-green-600 dark:text-green-400 font-medium">all </span>
-                      <button 
-                        onClick={() => {
-                          setActiveTab('dashboard');
-                          setOrderStatusFilter('pending');
-                        }}
-                        className="font-bold text-green-600 dark:text-green-400 hover:underline cursor-pointer"
-                      >
-                        {pendingOrders.length} pending orders
-                      </button>
-                      <span className="text-green-600 dark:text-green-400 font-medium"> are covered by current stock!</span>
-                    </>
+                    <span className="text-green-600 dark:text-green-400 font-medium">
+                      all order items have stock or are in WIP!
+                    </span>
                   );
                 }
                 
-                const totalDeficit = urgentNeeds.reduce((sum, n) => sum + n.deficit, 0);
-                const productCount = urgentNeeds.length;
+                const totalToPlan = needsPlanning.reduce((sum, n) => sum + n.needToPlan, 0);
                 
                 return (
                   <>
                     <button 
-                      onClick={() => {
-                        setActiveTab('inventory');
-                      }}
+                      onClick={() => setActiveTab('inventory')}
                       className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
-                      {totalDeficit} units
+                      {totalToPlan} units
                     </button>
-                    <span> for </span>
+                    <span> across </span>
                     <button 
-                      onClick={() => {
-                        setActiveTab('shelf');
-                        setShelfRestockFilter(true);
-                      }}
+                      onClick={() => setActiveTab('inventory')}
                       className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
-                      {productCount} products
+                      {needsPlanning.length} products
                     </button>
-                    <span> to fulfill </span>
-                    <button 
-                      onClick={() => {
-                        setActiveTab('dashboard');
-                        setOrderStatusFilter('pending');
-                      }}
-                      className="font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
-                    >
-                      {pendingOrders.length} pending orders
-                    </button>
-                    <span>:</span>
+                    <span> (no shelf stock, not in WIP):</span>
                     <span className="block mt-2 space-y-1.5">
-                      {urgentNeeds.map((need, idx) => (
+                      {needsPlanning.map((need, idx) => (
                         <span key={idx} className="flex items-center gap-2 text-sm bg-white/50 dark:bg-gray-900/30 rounded-lg px-2 py-1.5">
                           <span className="w-5 h-5 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-xs font-bold text-red-600 dark:text-red-400 shrink-0">
                             {idx + 1}
                           </span>
                           <button 
                             onClick={() => {
-                              setActiveTab('shelf');
-                              setShelfSearchQuery(need.product);
+                              setActiveTab('inventory');
                             }}
                             className="font-medium hover:underline cursor-pointer"
                           >
                             {need.product}
                           </button>
                           <span className="text-gray-500 text-xs">({need.size})</span>
-                          <span className="ml-auto text-red-600 dark:text-red-400 font-bold">+{need.deficit}</span>
+                          <span className="ml-auto text-red-600 dark:text-red-400 font-bold">+{need.needToPlan}</span>
                           <span className="text-gray-400 text-xs hidden sm:inline">
-                            ({need.shelfQty}+{need.effectiveWipQty} of {need.pendingDemand})
+                            (need {need.orderDemand} for {need.orderCount} order{need.orderCount > 1 ? 's' : ''})
                           </span>
                         </span>
                       ))}
