@@ -47,6 +47,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { InventoryPrediction, PredictionInsights } from "@shared/prediction-types";
 import type { MaterialWithSkus } from "@shared/schema";
 import { format, addDays, isAfter, isBefore, parseISO } from "date-fns";
@@ -243,7 +248,9 @@ export function PredictionsDashboard() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [channelProductRange, setChannelProductRange] = useState<'d' | 'w' | 'm'>('m');
   const [topProductRange, setTopProductRange] = useState<'d' | 'w' | 'm'>('w');
-  const [orderDateRange, setOrderDateRange] = useState<'week' | 'month' | '3months' | 'all'>('month');
+  const [orderDateRange, setOrderDateRange] = useState<'today' | 'week' | 'month' | '3months' | 'custom' | 'all'>('month');
+  const [customOrderDate, setCustomOrderDate] = useState<Date | null>(null);
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [productLookupQuery, setProductLookupQuery] = useState('');
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
@@ -304,7 +311,13 @@ export function PredictionsDashboard() {
   const getOrderDateParams = () => {
     const now = new Date();
     let startDate: string | undefined;
-    if (orderDateRange === 'week') {
+    let endDate: string | undefined;
+    
+    if (orderDateRange === 'today') {
+      const startOfDay = new Date(now);
+      startOfDay.setHours(0, 0, 0, 0);
+      startDate = startOfDay.toISOString();
+    } else if (orderDateRange === 'week') {
       const d = new Date(now);
       d.setDate(d.getDate() - 7);
       startDate = d.toISOString();
@@ -316,12 +329,22 @@ export function PredictionsDashboard() {
       const d = new Date(now);
       d.setDate(d.getDate() - 90);
       startDate = d.toISOString();
+    } else if (orderDateRange === 'custom' && customOrderDate) {
+      const startOfDay = new Date(customOrderDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      startDate = startOfDay.toISOString();
+      const endOfDay = new Date(customOrderDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      endDate = endOfDay.toISOString();
     }
-    return startDate ? `?startDate=${encodeURIComponent(startDate)}` : '';
+    let params = '';
+    if (startDate) params += `?startDate=${encodeURIComponent(startDate)}`;
+    if (endDate) params += `${params ? '&' : '?'}endDate=${encodeURIComponent(endDate)}`;
+    return params;
   };
 
   const { data: dashboardOrders, isLoading: ordersLoading } = useQuery<DashboardOrdersResponse>({
-    queryKey: ['/api/dashboard/orders', orderDateRange],
+    queryKey: ['/api/dashboard/orders', orderDateRange, customOrderDate?.toISOString()],
     queryFn: async () => {
       const params = getOrderDateParams();
       const response = await fetch(`/api/dashboard/orders${params}`);
@@ -941,20 +964,60 @@ export function PredictionsDashboard() {
                   </p>
                 </div>
               </div>
-              <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                {(['week', 'month', '3months', 'all'] as const).map((range) => (
-                  <button
-                    key={range}
-                    onClick={() => setOrderDateRange(range)}
-                    className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                      orderDateRange === range
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
-                  >
-                    {range === 'week' ? '7D' : range === 'month' ? '30D' : range === '3months' ? '90D' : 'All'}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                  {(['today', 'week', 'month', '3months', 'all'] as const).map((range) => (
+                    <button
+                      key={range}
+                      onClick={() => {
+                        setOrderDateRange(range);
+                        if (range !== 'custom') setShowDatePicker(false);
+                      }}
+                      className={`px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors ${
+                        orderDateRange === range
+                          ? 'bg-blue-500 text-white'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      {range === 'today' ? 'Today' : range === 'week' ? '7D' : range === 'month' ? '30D' : range === '3months' ? '90D' : 'All'}
+                    </button>
+                  ))}
+                </div>
+                <Popover open={showDatePicker} onOpenChange={setShowDatePicker}>
+                  <PopoverTrigger asChild>
+                    <button
+                      onClick={() => {
+                        setOrderDateRange('custom');
+                        setShowDatePicker(true);
+                      }}
+                      className={`px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors rounded-lg border ${
+                        orderDateRange === 'custom'
+                          ? 'bg-blue-500 text-white border-blue-500'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      <Calendar className="w-3.5 h-3.5 inline-block mr-1" />
+                      {orderDateRange === 'custom' && customOrderDate ? format(customOrderDate, 'MMM d') : 'Date'}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-3" align="end">
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Select date</p>
+                      <Input
+                        type="date"
+                        value={customOrderDate ? format(customOrderDate, 'yyyy-MM-dd') : ''}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            setCustomOrderDate(new Date(e.target.value));
+                            setOrderDateRange('custom');
+                            setShowDatePicker(false);
+                          }
+                        }}
+                        className="w-full"
+                      />
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </div>
             </div>
 
