@@ -867,6 +867,14 @@ export function PredictionsDashboard() {
                   <span>. All orders have stock ready!</span>
                 )}
                 {/* Deadline info */}
+                {orderStats.urgentOrders > 0 && (
+                  <span className="block mt-2 text-xs">
+                    <Clock className="w-3 h-3 inline mr-1 text-red-500" />
+                    <span className="text-red-600 dark:text-red-400 font-medium">
+                      {orderStats.urgentOrders} urgent order{orderStats.urgentOrders > 1 ? 's' : ''} (deadline &lt;3h)
+                    </span>
+                  </span>
+                )}
                 {(() => {
                   if (!dashboardOrders?.orders) return null;
                   const now = new Date();
@@ -892,6 +900,9 @@ export function PredictionsDashboard() {
                   const isUrgent = hoursRemaining <= 3;
                   const isWarning = hoursRemaining <= 12;
                   
+                  // Don't show nearest deadline if we already showed urgent orders above
+                  if (orderStats.urgentOrders > 0 && isUrgent) return null;
+                  
                   let timeText = '';
                   if (isOverdue) {
                     timeText = 'overdue!';
@@ -906,15 +917,13 @@ export function PredictionsDashboard() {
                   }
                   
                   return (
-                    <>
-                      <span className="block mt-2 text-xs">
-                        <Clock className={`w-3 h-3 inline mr-1 ${isUrgent ? 'text-red-500' : isWarning ? 'text-orange-500' : 'text-gray-400'}`} />
-                        <span className={isUrgent ? 'text-red-600 dark:text-red-400 font-medium' : isWarning ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500'}>
-                          Nearest deadline: {timeText}
-                        </span>
-                        <span className="text-gray-400"> ({result.channel})</span>
+                    <span className="block mt-2 text-xs">
+                      <Clock className={`w-3 h-3 inline mr-1 ${isWarning ? 'text-orange-500' : 'text-gray-400'}`} />
+                      <span className={isWarning ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500'}>
+                        Next deadline: {timeText}
                       </span>
-                    </>
+                      <span className="text-gray-400"> ({result.channel})</span>
+                    </span>
                   );
                 })()}
               </p>
