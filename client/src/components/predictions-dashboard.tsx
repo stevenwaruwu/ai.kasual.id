@@ -48,6 +48,7 @@ import {
 import type { InventoryPrediction, PredictionInsights } from "@shared/prediction-types";
 import type { MaterialWithSkus } from "@shared/schema";
 import { format, addDays, isAfter, isBefore, parseISO } from "date-fns";
+import { ChatAgent } from "./chat-agent";
 
 interface StockMovementStats {
   totalInbound: number;
@@ -1226,6 +1227,8 @@ export function PredictionsDashboard() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ChatAgent />
     </div>
   );
 }
