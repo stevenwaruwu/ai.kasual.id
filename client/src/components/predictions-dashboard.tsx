@@ -866,39 +866,46 @@ export function PredictionsDashboard() {
                 <p>No orders found</p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                {dashboardOrders.orders.map((order) => (
-                  <div 
-                    key={order.id}
-                    className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900 dark:text-white">#{order.orderNumber}</span>
-                        <Badge 
-                          variant={order.status === 'completed' ? 'default' : order.status === 'processing' ? 'secondary' : 'outline'}
-                          className={order.status === 'pending' ? 'border-orange-500 text-orange-600' : ''}
-                        >
-                          {order.status}
-                        </Badge>
-                        <Badge variant="outline">{order.channel}</Badge>
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {dashboardOrders.orders.map((order) => {
+                  const shortOrderNum = order.orderNumber.slice(-8);
+                  return (
+                    <div 
+                      key={order.id}
+                      className="p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700"
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-medium text-gray-900 dark:text-white">#{shortOrderNum}</span>
+                            <Badge 
+                              variant={order.status === 'completed' ? 'default' : order.status === 'processing' ? 'secondary' : 'outline'}
+                              className={`text-xs ${order.status === 'pending' ? 'border-orange-500 text-orange-600' : ''}`}
+                            >
+                              {order.status}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs">{order.channel}</Badge>
+                            <span className="text-xs text-gray-500">
+                              {format(new Date(order.orderDate), 'MMM d, yyyy')}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-sm text-gray-500">
-                        {format(new Date(order.orderDate), 'MMM d, yyyy')}
-                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {order.items.map((item, idx) => (
+                          <span 
+                            key={idx}
+                            className="text-xs bg-white dark:bg-gray-700 px-2 py-1 rounded-md border border-gray-200 dark:border-gray-600"
+                          >
+                            {item.productName} <span className="text-gray-500">({item.size})</span> <span className="font-medium">x{item.quantity}</span>
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {order.items.map((item, idx) => (
-                        <span 
-                          key={idx}
-                          className="text-xs bg-white dark:bg-gray-700 px-2 py-1 rounded border"
-                        >
-                          {item.productName} ({item.size}) x{item.quantity}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>
