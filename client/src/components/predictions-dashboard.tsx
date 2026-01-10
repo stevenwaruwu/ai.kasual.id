@@ -772,6 +772,57 @@ export function PredictionsDashboard() {
         </Collapsible>
       </Card>
 
+      {/* AI Prediction Baseline - Main Card */}
+      <Card className="p-4" data-testid="card-ai-baseline">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+            <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-gray-900 dark:text-white">AI Prediction Baseline</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Based on inbound/outbound patterns</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
+            <p className="text-gray-500 dark:text-gray-400 mb-1">Daily Consumption Rate</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {stockMovementStats?.avgDailyOutbound?.toFixed(1) || 0} units/day
+            </p>
+          </div>
+          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
+            <p className="text-gray-500 dark:text-gray-400 mb-1">Daily Replenishment Rate</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {stockMovementStats?.avgDailyInbound?.toFixed(1) || 0} units/day
+            </p>
+          </div>
+          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
+            <p className="text-gray-500 dark:text-gray-400 mb-1">Stock Velocity</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {stockMovementStats?.avgDailyInbound && stockMovementStats?.avgDailyOutbound 
+                ? ((stockMovementStats.avgDailyInbound / (stockMovementStats.avgDailyOutbound || 1)) * 100).toFixed(0)
+                : 0}%
+            </p>
+          </div>
+          <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
+            <p className="text-gray-500 dark:text-gray-400 mb-1">Trend Direction</p>
+            <p className={`text-lg font-bold ${
+              stockMovementStats?.netChange && stockMovementStats.netChange > 0 
+                ? 'text-green-600 dark:text-green-400' 
+                : stockMovementStats?.netChange && stockMovementStats.netChange < 0 
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-gray-600 dark:text-gray-400'
+            }`}>
+              {stockMovementStats?.netChange && stockMovementStats.netChange > 0 
+                ? 'Growing' 
+                : stockMovementStats?.netChange && stockMovementStats.netChange < 0 
+                  ? 'Declining'
+                  : 'Stable'}
+            </p>
+          </div>
+        </div>
+      </Card>
+
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex items-center justify-center gap-1.5 px-2">
@@ -1721,56 +1772,6 @@ export function PredictionsDashboard() {
                 <p>No movement data available</p>
               </div>
             )}
-          </Card>
-
-          <Card className="p-4" data-testid="card-ai-baseline">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-900 dark:text-white">AI Prediction Baseline</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Based on inbound/outbound patterns</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-                <p className="text-gray-500 dark:text-gray-400 mb-1">Daily Consumption Rate</p>
-                <p className="text-lg font-bold text-gray-900 dark:text-white">
-                  {stockMovementStats?.avgDailyOutbound?.toFixed(1) || 0} units/day
-                </p>
-              </div>
-              <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-                <p className="text-gray-500 dark:text-gray-400 mb-1">Daily Replenishment Rate</p>
-                <p className="text-lg font-bold text-gray-900 dark:text-white">
-                  {stockMovementStats?.avgDailyInbound?.toFixed(1) || 0} units/day
-                </p>
-              </div>
-              <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-                <p className="text-gray-500 dark:text-gray-400 mb-1">Stock Velocity</p>
-                <p className="text-lg font-bold text-gray-900 dark:text-white">
-                  {stockMovementStats?.avgDailyInbound && stockMovementStats?.avgDailyOutbound 
-                    ? ((stockMovementStats.avgDailyInbound / (stockMovementStats.avgDailyOutbound || 1)) * 100).toFixed(0)
-                    : 0}%
-                </p>
-              </div>
-              <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-3">
-                <p className="text-gray-500 dark:text-gray-400 mb-1">Trend Direction</p>
-                <p className={`text-lg font-bold ${
-                  stockMovementStats?.netChange && stockMovementStats.netChange > 0 
-                    ? 'text-green-600 dark:text-green-400' 
-                    : stockMovementStats?.netChange && stockMovementStats.netChange < 0 
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-gray-600 dark:text-gray-400'
-                }`}>
-                  {stockMovementStats?.netChange && stockMovementStats.netChange > 0 
-                    ? 'Growing' 
-                    : stockMovementStats?.netChange && stockMovementStats.netChange < 0 
-                      ? 'Declining'
-                      : 'Stable'}
-                </p>
-              </div>
-            </div>
           </Card>
 
           <Card className="p-4" data-testid="card-product-movements">
