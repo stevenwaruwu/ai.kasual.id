@@ -655,9 +655,19 @@ export function PredictionsDashboard() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
             <Input
-              placeholder="Search materials or SKUs..."
+              placeholder="Search materials, SKUs, or order IDs..."
               value={filters.search}
-              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+              onChange={(e) => {
+                const value = e.target.value;
+                setFilters(prev => ({ ...prev, search: value }));
+                
+                // Check if searching for order ID pattern (e.g., "ORD-" or order number)
+                if (value.toLowerCase().startsWith('ord') || /^\d{6,}$/.test(value)) {
+                  // Switch to dashboard and set order search
+                  setActiveTab('dashboard');
+                  setOrderSearchQuery(value);
+                }
+              }}
               className="pl-10"
               data-testid="input-search-predictions"
             />
