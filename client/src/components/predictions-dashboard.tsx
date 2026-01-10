@@ -796,10 +796,14 @@ export function PredictionsDashboard() {
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex items-center justify-center gap-1.5 px-2">
             <BarChart3 className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline text-xs">Dashboard</span>
+          </TabsTrigger>
+          <TabsTrigger value="inventory" data-testid="tab-inventory" className="flex items-center justify-center gap-1.5 px-2">
+            <Layers className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline text-xs">Inventory</span>
           </TabsTrigger>
           <TabsTrigger value="restock" data-testid="tab-restock" className="flex items-center justify-center gap-1.5 px-2">
             <ShoppingCart className="w-4 h-4 shrink-0" />
@@ -1138,7 +1142,9 @@ export function PredictionsDashboard() {
               </div>
             )}
           </Card>
+        </TabsContent>
 
+        <TabsContent value="inventory" className="space-y-4 mt-4">
           {/* WIP and Shelf Inventory */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* WIP Inventory */}
@@ -1183,7 +1189,7 @@ export function PredictionsDashboard() {
                   <p className="text-sm">No items in production</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[250px] overflow-y-auto">
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
                   {wipData.items
                     .filter(item => {
                       if (!wipSearchQuery) return true;
@@ -1270,7 +1276,7 @@ export function PredictionsDashboard() {
                   <p className="text-sm">No items on shelf</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[250px] overflow-y-auto">
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
                   {shelfData.items
                     .filter(item => {
                       if (!shelfSearchQuery) return true;
