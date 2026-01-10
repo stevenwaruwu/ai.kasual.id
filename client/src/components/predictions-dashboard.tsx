@@ -726,21 +726,21 @@ export function PredictionsDashboard() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex items-center gap-1.5">
-            <BarChart3 className="w-4 h-4" />
-            <span>Dashboard</span>
+          <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex items-center justify-center gap-1.5 px-2">
+            <BarChart3 className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline text-xs">Dashboard</span>
           </TabsTrigger>
-          <TabsTrigger value="restock" data-testid="tab-restock" className="flex items-center gap-1.5">
-            <ShoppingCart className="w-4 h-4" />
-            <span>Restock</span>
+          <TabsTrigger value="restock" data-testid="tab-restock" className="flex items-center justify-center gap-1.5 px-2">
+            <ShoppingCart className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline text-xs">Restock</span>
           </TabsTrigger>
-          <TabsTrigger value="movements" data-testid="tab-movements" className="flex items-center gap-1.5">
-            <ArrowUpDown className="w-4 h-4" />
-            <span>Movements</span>
+          <TabsTrigger value="movements" data-testid="tab-movements" className="flex items-center justify-center gap-1.5 px-2">
+            <ArrowUpDown className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline text-xs">Movements</span>
           </TabsTrigger>
-          <TabsTrigger value="trends" data-testid="tab-trends" className="flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4" />
-            <span>Trends</span>
+          <TabsTrigger value="trends" data-testid="tab-trends" className="flex items-center justify-center gap-1.5 px-2">
+            <TrendingUp className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline text-xs">Trends</span>
           </TabsTrigger>
         </TabsList>
 
