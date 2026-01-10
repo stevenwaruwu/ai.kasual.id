@@ -667,52 +667,6 @@ export function PredictionsDashboard() {
         </div>
       )}
 
-      {/* Order Stats Cards */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="p-3 sm:p-4" data-testid="card-current-orders">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg shrink-0">
-              <ShoppingCart className="w-5 h-5 text-blue-600" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{orderStats.currentOrders}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Active Orders</p>
-            </div>
-          </div>
-        </Card>
-
-        <Card 
-          className="p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow hover:ring-2 hover:ring-red-200 dark:hover:ring-red-800" 
-          data-testid="card-no-stock-orders"
-          onClick={() => {
-            setOrderAvailabilityFilter('no_stock');
-            setActiveTab('dashboard');
-          }}
-        >
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-lg shrink-0">
-              <XCircle className="w-5 h-5 text-red-600" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xl sm:text-2xl font-bold text-red-600">{orderStats.noStockOrders}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">No Stock</p>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-3 sm:p-4" data-testid="card-urgent-orders">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-lg shrink-0">
-              <Clock className="w-5 h-5 text-orange-600" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xl sm:text-2xl font-bold text-orange-600">{orderStats.urgentOrders}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Urgent (&lt;3h)</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-
       <Card className="p-4">
         <div className="flex items-center gap-2 mb-4">
           <div className="relative flex-1">
@@ -862,6 +816,51 @@ export function PredictionsDashboard() {
         </TabsList>
 
         <TabsContent value="dashboard" className="space-y-4 mt-4">
+          {/* Order Stats Cards */}
+          <div className="grid grid-cols-3 gap-3">
+            <Card className="p-3 sm:p-4" data-testid="card-current-orders">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg shrink-0">
+                  <ShoppingCart className="w-5 h-5 text-blue-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{orderStats.currentOrders}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Active Orders</p>
+                </div>
+              </div>
+            </Card>
+
+            <Card 
+              className="p-3 sm:p-4 cursor-pointer hover:shadow-md transition-shadow hover:ring-2 hover:ring-red-200 dark:hover:ring-red-800" 
+              data-testid="card-no-stock-orders"
+              onClick={() => {
+                setOrderAvailabilityFilter('no_stock');
+              }}
+            >
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-lg shrink-0">
+                  <XCircle className="w-5 h-5 text-red-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl sm:text-2xl font-bold text-red-600">{orderStats.noStockOrders}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">No Stock</p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="p-3 sm:p-4" data-testid="card-urgent-orders">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-lg shrink-0">
+                  <Clock className="w-5 h-5 text-orange-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl sm:text-2xl font-bold text-orange-600">{orderStats.urgentOrders}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">Urgent (&lt;3h)</p>
+                </div>
+              </div>
+            </Card>
+          </div>
+
           {/* Orders Section */}
           <Card className="p-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
