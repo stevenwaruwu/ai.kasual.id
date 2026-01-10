@@ -264,6 +264,7 @@ export function PredictionsDashboard() {
   const [selectedProductForLookup, setSelectedProductForLookup] = useState<number | null>(null);
   const [shelfSearchQuery, setShelfSearchQuery] = useState('');
   const [shelfCategoryFilter, setShelfCategoryFilter] = useState('all');
+  const [shelfRestockFilter, setShelfRestockFilter] = useState(false);
   const [shelfDateFilter, setShelfDateFilter] = useState<Date | null>(null);
   const [showShelfDatePicker, setShowShelfDatePicker] = useState(false);
   const [shelfViewMode, setShelfViewMode] = useState<'card' | 'list'>('card');
@@ -1512,7 +1513,16 @@ export function PredictionsDashboard() {
                 </div>
               </PopoverContent>
             </Popover>
-            {(shelfSearchQuery || shelfCategoryFilter !== 'all' || shelfDateFilter) && (
+            <Button
+              variant={shelfRestockFilter ? "default" : "outline"}
+              size="sm"
+              className={`h-9 text-sm ${shelfRestockFilter ? 'bg-orange-500 hover:bg-orange-600' : ''}`}
+              onClick={() => setShelfRestockFilter(!shelfRestockFilter)}
+            >
+              <AlertTriangle className="w-4 h-4 mr-1" />
+              Needs Restock
+            </Button>
+            {(shelfSearchQuery || shelfCategoryFilter !== 'all' || shelfDateFilter || shelfRestockFilter) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -1521,6 +1531,7 @@ export function PredictionsDashboard() {
                   setShelfSearchQuery('');
                   setShelfCategoryFilter('all');
                   setShelfDateFilter(null);
+                  setShelfRestockFilter(false);
                 }}
               >
                 <X className="w-3 h-3 mr-1" />
@@ -1621,6 +1632,12 @@ export function PredictionsDashboard() {
                     if (shelfCategoryFilter !== 'all') {
                       const productCategory = getProductCategory(product.productName);
                       if (productCategory !== shelfCategoryFilter) return false;
+                    }
+                    // Apply restock filter
+                    if (shelfRestockFilter) {
+                      const restockInfo = productRestockData.find(r => r.productId === product.productId);
+                      const needsRestock = restockInfo && (restockInfo.totalRestockQty > 0 || restockInfo.priority === 'critical' || restockInfo.priority === 'low');
+                      if (!needsRestock) return false;
                     }
                     // Apply search filter
                     if (!shelfSearchQuery) return true;
