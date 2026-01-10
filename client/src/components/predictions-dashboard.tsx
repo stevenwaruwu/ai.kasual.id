@@ -1699,64 +1699,103 @@ export function PredictionsDashboard() {
                 <p className="text-sm">No items in production</p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[350px] overflow-y-auto">
-                {wipItemsWithProcess
-                  .filter(item => {
+              <div className="space-y-4 max-h-[450px] overflow-y-auto">
+                {(() => {
+                  const processColors: Record<WipProcess, { bg: string; text: string; border: string }> = {
+                    planning: { bg: 'bg-slate-50 dark:bg-slate-900/30', text: 'text-slate-600 dark:text-slate-400', border: 'border-slate-200 dark:border-slate-700' },
+                    cutting: { bg: 'bg-blue-50 dark:bg-blue-900/30', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-700' },
+                    sewing: { bg: 'bg-purple-50 dark:bg-purple-900/30', text: 'text-purple-600 dark:text-purple-400', border: 'border-purple-200 dark:border-purple-700' },
+                    finishing: { bg: 'bg-orange-50 dark:bg-orange-900/30', text: 'text-orange-600 dark:text-orange-400', border: 'border-orange-200 dark:border-orange-700' },
+                    done: { bg: 'bg-green-50 dark:bg-green-900/30', text: 'text-green-600 dark:text-green-400', border: 'border-green-200 dark:border-green-700' },
+                  };
+                  const processIcons: Record<WipProcess, typeof ClipboardList> = {
+                    planning: ClipboardList,
+                    cutting: Scissors,
+                    sewing: Activity,
+                    finishing: Sparkles,
+                    done: PackageCheck,
+                  };
+
+                  const filteredItems = wipItemsWithProcess.filter(item => {
                     if (selectedWipProcess !== 'all' && item.process !== selectedWipProcess) return false;
                     if (!wipSearchQuery) return true;
                     const query = wipSearchQuery.toLowerCase();
-                    return item.productName.toLowerCase().includes(query) || 
-                           item.sku.toLowerCase().includes(query);
-                  })
-                  .map((item) => {
-                    const processColors: Record<WipProcess, string> = {
-                      planning: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400',
-                      cutting: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-                      sewing: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-                      finishing: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
-                      done: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-                    };
+                    return item.productName.toLowerCase().includes(query) || item.sku.toLowerCase().includes(query);
+                  });
+
+                  const productGroups = filteredItems.reduce((acc, item) => {
+                    const key = `${item.productName}-${item.process}`;
+                    if (!acc[key]) {
+                      acc[key] = {
+                        productName: item.productName,
+                        thumbnailUrl: item.thumbnailUrl,
+                        process: item.process,
+                        items: []
+                      };
+                    }
+                    acc[key].items.push(item);
+                    return acc;
+                  }, {} as Record<string, { productName: string; thumbnailUrl: string | null; process: WipProcess; items: typeof filteredItems }>);
+
+                  if (Object.keys(productGroups).length === 0) {
                     return (
-                      <div 
-                        key={item.id}
-                        className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg flex items-center gap-3"
-                      >
-                        {item.thumbnailUrl ? (
-                          <img src={item.thumbnailUrl} alt={item.productName} className="w-10 h-10 rounded object-cover" />
-                        ) : (
-                          <div className="w-10 h-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                            <Package className="w-5 h-5 text-gray-400" />
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{item.productName}</p>
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs text-gray-500">{item.sku} | {item.size}</p>
-                            <span className={`text-xs px-1.5 py-0.5 rounded capitalize ${processColors[item.process]}`}>
-                              {item.process}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-orange-600">{item.quantity}</p>
-                          {item.batchNumber && (
-                            <p className="text-xs text-gray-400">#{item.batchNumber}</p>
-                          )}
-                        </div>
+                      <div className="p-4 text-center text-gray-500 text-sm">
+                        No items match your filters
                       </div>
                     );
-                  })}
-                {wipItemsWithProcess.filter(item => {
-                  if (selectedWipProcess !== 'all' && item.process !== selectedWipProcess) return false;
-                  if (!wipSearchQuery) return true;
-                  const query = wipSearchQuery.toLowerCase();
-                  return item.productName.toLowerCase().includes(query) || 
-                         item.sku.toLowerCase().includes(query);
-                }).length === 0 && (
-                  <div className="p-4 text-center text-gray-500 text-sm">
-                    No items match your filters
-                  </div>
-                )}
+                  }
+
+                  return Object.values(productGroups).map((group, idx) => {
+                    const colors = processColors[group.process];
+                    const ProcessIcon = processIcons[group.process];
+                    const totalQty = group.items.reduce((sum, i) => sum + i.quantity, 0);
+
+                    return (
+                      <Card 
+                        key={idx}
+                        className={`p-4 border-l-4 ${colors.border}`}
+                      >
+                        <div className="flex items-start gap-3 mb-3">
+                          {group.thumbnailUrl ? (
+                            <img src={group.thumbnailUrl} alt={group.productName} className="w-12 h-12 rounded-lg object-cover" />
+                          ) : (
+                            <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                              <Package className="w-6 h-6 text-gray-400" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-semibold text-gray-900 dark:text-white truncate">{group.productName}</h4>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full ${colors.bg} ${colors.text} font-medium capitalize`}>
+                                <ProcessIcon className="w-3 h-3" />
+                                {group.process}
+                              </span>
+                              <span className="text-sm font-bold text-gray-700 dark:text-gray-300">{totalQty} units</span>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                          {group.items.map((item) => (
+                            <div 
+                              key={item.id}
+                              className={`p-2 rounded-lg ${colors.bg} border ${colors.border}`}
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="text-xs font-medium text-gray-700 dark:text-gray-300">{item.size}</span>
+                                <span className={`text-sm font-bold ${colors.text}`}>{item.quantity}</span>
+                              </div>
+                              <p className="text-xs text-gray-500 truncate">{item.sku}</p>
+                              {item.batchNumber && (
+                                <p className="text-xs text-gray-400 truncate mt-0.5">#{item.batchNumber}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+                    );
+                  });
+                })()}
               </div>
             )}
           </Card>
