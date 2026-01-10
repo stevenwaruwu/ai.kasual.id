@@ -276,6 +276,10 @@ export function PredictionsDashboard() {
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'pending' | 'processing' | 'completed'>('all');
   const [orderAvailabilityFilter, setOrderAvailabilityFilter] = useState<'all' | 'stock_ready' | 'no_stock'>('all');
   const [orderChannelFilter, setOrderChannelFilter] = useState<string>('all');
+  const [forecastRange, setForecastRange] = useState<'d' | 'w' | 'm' | 'custom'>('w');
+  const [forecastCustomDays, setForecastCustomDays] = useState<number>(14);
+  const [forecastSearchQuery, setForecastSearchQuery] = useState('');
+  const [showForecastDatePicker, setShowForecastDatePicker] = useState(false);
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     priority: "all",
@@ -545,15 +549,145 @@ export function PredictionsDashboard() {
   };
 
   const exportTrends = () => {
-    if (!topProductSales?.products) return;
-    const data = topProductSales.products.map((p, idx) => ({
-      Rank: idx + 1,
+    if (!productForecastData.length) return;
+    const data = productForecastData.map((p) => ({
       Product: p.productName,
-      QuantitySold: p.quantity,
-      Forecast: p.forecast,
+      CurrentStock: p.shelfStock,
+      InWIP: p.wipStock,
+      PendingOrders: p.pendingDemand,
+      AvgDailySales: p.avgDailySales.toFixed(1),
+      ForecastDemand: p.forecastDemand,
+      NetPosition: p.netPosition,
+      DaysOfStock: p.daysOfStock,
+      Status: p.status,
     }));
-    exportToExcel(data, 'Top_Products_Trends');
+    exportToExcel(data, 'Product_Forecast');
   };
+
+  const forecastDays = forecastRange === 'd' ? 1 : forecastRange === 'w' ? 7 : forecastRange === 'm' ? 30 : forecastCustomDays;
+
+  const productForecastData = useMemo(() => {
+    if (!shelfData?.items || !wipData?.items || !dashboardOrders?.orders) return [];
+
+    const productMap: Record<number, {
+      productId: number;
+      productName: string;
+      thumbnailUrl: string | null;
+      shelfStock: number;
+      wipStock: number;
+      pendingDemand: number;
+      completedOrders: number;
+      avgDailySales: number;
+      forecastDemand: number;
+      netPosition: number;
+      daysOfStock: number;
+      status: 'critical' | 'low' | 'ok' | 'excess';
+    }> = {};
+
+    shelfData.items.forEach(item => {
+      if (!productMap[item.productId]) {
+        productMap[item.productId] = {
+          productId: item.productId,
+          productName: item.productName,
+          thumbnailUrl: item.thumbnailUrl,
+          shelfStock: 0,
+          wipStock: 0,
+          pendingDemand: 0,
+          completedOrders: 0,
+          avgDailySales: 0,
+          forecastDemand: 0,
+          netPosition: 0,
+          daysOfStock: 0,
+          status: 'ok'
+        };
+      }
+      productMap[item.productId].shelfStock += item.quantity;
+    });
+
+    wipData.items.forEach(item => {
+      if (!productMap[item.productId]) {
+        productMap[item.productId] = {
+          productId: item.productId,
+          productName: item.productName,
+          thumbnailUrl: item.thumbnailUrl,
+          shelfStock: 0,
+          wipStock: 0,
+          pendingDemand: 0,
+          completedOrders: 0,
+          avgDailySales: 0,
+          forecastDemand: 0,
+          netPosition: 0,
+          daysOfStock: 0,
+          status: 'ok'
+        };
+      }
+      productMap[item.productId].wipStock += item.quantity;
+    });
+
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    dashboardOrders.orders.forEach(order => {
+      order.items.forEach(orderItem => {
+        const productId = shelfData.items.find(s => s.productName === orderItem.productName)?.productId ||
+                         wipData.items.find(w => w.productName === orderItem.productName)?.productId;
+        if (!productId) return;
+
+        if (!productMap[productId]) {
+          productMap[productId] = {
+            productId,
+            productName: orderItem.productName,
+            thumbnailUrl: null,
+            shelfStock: 0,
+            wipStock: 0,
+            pendingDemand: 0,
+            completedOrders: 0,
+            avgDailySales: 0,
+            forecastDemand: 0,
+            netPosition: 0,
+            daysOfStock: 0,
+            status: 'ok'
+          };
+        }
+
+        if (order.status === 'pending' || order.status === 'processing') {
+          productMap[productId].pendingDemand += orderItem.quantity;
+        }
+        
+        if (order.status === 'completed' && new Date(order.orderDate) >= thirtyDaysAgo) {
+          productMap[productId].completedOrders += orderItem.quantity;
+        }
+      });
+    });
+
+    Object.values(productMap).forEach(product => {
+      product.avgDailySales = product.completedOrders / 30;
+      product.forecastDemand = Math.round(product.avgDailySales * forecastDays);
+      product.netPosition = product.shelfStock + product.wipStock - product.pendingDemand - product.forecastDemand;
+      product.daysOfStock = product.avgDailySales > 0 
+        ? Math.round((product.shelfStock + product.wipStock - product.pendingDemand) / product.avgDailySales)
+        : 999;
+      
+      if (product.netPosition < 0) {
+        product.status = 'critical';
+      } else if (product.daysOfStock < 7) {
+        product.status = 'low';
+      } else if (product.daysOfStock > 60) {
+        product.status = 'excess';
+      } else {
+        product.status = 'ok';
+      }
+    });
+
+    let results = Object.values(productMap).sort((a, b) => a.netPosition - b.netPosition);
+    
+    if (forecastSearchQuery) {
+      const query = forecastSearchQuery.toLowerCase();
+      results = results.filter(p => p.productName.toLowerCase().includes(query));
+    }
+
+    return results;
+  }, [shelfData, wipData, dashboardOrders, forecastDays, forecastSearchQuery]);
 
   const filteredAndSortedPredictions = useMemo(() => {
     let result = [...predictions];
@@ -2249,96 +2383,223 @@ export function PredictionsDashboard() {
         </TabsContent>
 
         <TabsContent value="trends" className="space-y-4 mt-4">
-          <Card className="p-4" data-testid="card-top-product-sales">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
-                  <BarChart3 className="w-5 h-5 text-blue-600" />
+          <Card className="p-4" data-testid="card-product-forecast">
+            <div className="flex flex-col gap-4 mb-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-lg">
+                    <TrendingUp className="w-5 h-5 text-purple-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900 dark:text-white">Product Forecast</h3>
+                    <p className="text-xs text-gray-500">
+                      {forecastRange === 'd' ? 'Next 1 day' : forecastRange === 'w' ? 'Next 7 days' : forecastRange === 'm' ? 'Next 30 days' : `Next ${forecastCustomDays} days`} forecast based on sales history
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-white">Top 10 Products by Demand</h3>
-                  <p className="text-xs text-gray-500">
-                    {topProductRange === 'd' ? 'Last 24 hours' : topProductRange === 'w' ? 'Last 7 days' : 'Last 30 days'} - All channels combined
-                  </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={exportTrends}
+                    disabled={!productForecastData.length}
+                    className="h-8 text-xs"
+                  >
+                    <Download className="w-3.5 h-3.5 mr-1" />
+                    Export
+                  </Button>
+                  <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    {(['d', 'w', 'm'] as const).map((range) => (
+                      <button
+                        key={range}
+                        onClick={() => {
+                          setForecastRange(range);
+                          setShowForecastDatePicker(false);
+                        }}
+                        className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                          forecastRange === range
+                            ? 'bg-purple-500 text-white'
+                            : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        {range === 'd' ? '1D' : range === 'w' ? '7D' : '30D'}
+                      </button>
+                    ))}
+                  </div>
+                  <Popover open={showForecastDatePicker} onOpenChange={setShowForecastDatePicker}>
+                    <PopoverTrigger asChild>
+                      <button
+                        onClick={() => {
+                          setForecastRange('custom');
+                          setShowForecastDatePicker(true);
+                        }}
+                        className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-lg border ${
+                          forecastRange === 'custom'
+                            ? 'bg-purple-500 text-white border-purple-500'
+                            : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        <Calendar className="w-3.5 h-3.5 inline-block mr-1" />
+                        {forecastRange === 'custom' ? `${forecastCustomDays}D` : 'Custom'}
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-3" align="end">
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Forecast days</p>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={forecastCustomDays}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value) || 7;
+                            setForecastCustomDays(Math.min(365, Math.max(1, val)));
+                          }}
+                          className="w-24"
+                        />
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          onClick={() => {
+                            setForecastRange('custom');
+                            setShowForecastDatePicker(false);
+                          }}
+                        >
+                          Apply
+                        </Button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={exportTrends}
-                  disabled={!topProductSales?.products?.length}
-                  className="h-8 text-xs"
-                >
-                  <Download className="w-3.5 h-3.5 mr-1" />
-                  Export
-                </Button>
-                <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                  {(['d', 'w', 'm'] as const).map((range) => (
-                    <button
-                      key={range}
-                      onClick={() => setTopProductRange(range)}
-                      className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                        topProductRange === range
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                      data-testid={`filter-top-range-${range}`}
-                    >
-                      {range === 'd' ? 'D' : range === 'w' ? 'W' : 'M'}
-                    </button>
-                  ))}
-                </div>
+              
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Search products..."
+                  value={forecastSearchQuery}
+                  onChange={(e) => setForecastSearchQuery(e.target.value)}
+                  className="pl-9 pr-8 h-9 text-sm"
+                />
+                {forecastSearchQuery && (
+                  <button
+                    onClick={() => setForecastSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
 
-            {topProductSalesLoading ? (
-              <div className="h-48 flex items-center justify-center">
-                <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+              <div className="bg-red-50 dark:bg-red-900/30 rounded-lg p-3 text-center">
+                <p className="text-xl font-bold text-red-700 dark:text-red-300">
+                  {productForecastData.filter(p => p.status === 'critical').length}
+                </p>
+                <p className="text-xs text-red-600 dark:text-red-400">Critical</p>
               </div>
-            ) : !topProductSales?.products.length ? (
+              <div className="bg-orange-50 dark:bg-orange-900/30 rounded-lg p-3 text-center">
+                <p className="text-xl font-bold text-orange-700 dark:text-orange-300">
+                  {productForecastData.filter(p => p.status === 'low').length}
+                </p>
+                <p className="text-xs text-orange-600 dark:text-orange-400">Low Stock</p>
+              </div>
+              <div className="bg-green-50 dark:bg-green-900/30 rounded-lg p-3 text-center">
+                <p className="text-xl font-bold text-green-700 dark:text-green-300">
+                  {productForecastData.filter(p => p.status === 'ok').length}
+                </p>
+                <p className="text-xs text-green-600 dark:text-green-400">OK</p>
+              </div>
+              <div className="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-3 text-center">
+                <p className="text-xl font-bold text-blue-700 dark:text-blue-300">
+                  {productForecastData.filter(p => p.status === 'excess').length}
+                </p>
+                <p className="text-xs text-blue-600 dark:text-blue-400">Excess</p>
+              </div>
+            </div>
+
+            {!productForecastData.length ? (
               <div className="h-48 flex items-center justify-center text-gray-500">
-                <p>No product sales data available</p>
+                <p>{forecastSearchQuery ? 'No products match your search' : 'No product data available'}</p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {topProductSales.products.map((product, index) => (
-                  <div 
-                    key={product.productId}
-                    className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg"
-                    data-testid={`top-product-row-${product.productId}`}
-                  >
-                    <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center text-xs font-bold text-blue-600 dark:text-blue-400">
-                      {index + 1}
-                    </div>
-                    {product.thumbnailUrl ? (
-                      <img 
-                        src={product.thumbnailUrl} 
-                        alt={product.productName}
-                        className="w-10 h-10 rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                        <Package className="w-5 h-5 text-gray-400" />
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {productForecastData.map((product) => {
+                  const statusColors = {
+                    critical: 'border-l-red-500 bg-red-50/50 dark:bg-red-900/10',
+                    low: 'border-l-orange-500 bg-orange-50/50 dark:bg-orange-900/10',
+                    ok: 'border-l-green-500 bg-green-50/50 dark:bg-green-900/10',
+                    excess: 'border-l-blue-500 bg-blue-50/50 dark:bg-blue-900/10',
+                  };
+                  const statusLabels = {
+                    critical: { label: 'Critical', class: 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-400' },
+                    low: { label: 'Low Stock', class: 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-400' },
+                    ok: { label: 'OK', class: 'bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-400' },
+                    excess: { label: 'Excess', class: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-400' },
+                  };
+                  
+                  return (
+                    <div 
+                      key={product.productId}
+                      className={`p-3 rounded-lg border-l-4 ${statusColors[product.status]}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        {product.thumbnailUrl ? (
+                          <img 
+                            src={product.thumbnailUrl} 
+                            alt={product.productName}
+                            className="w-10 h-10 rounded-md object-cover"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-md bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                            <Package className="w-5 h-5 text-gray-400" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                              {product.productName}
+                            </p>
+                            <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusLabels[product.status].class}`}>
+                              {statusLabels[product.status].label}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <div>
+                              <span className="text-gray-500">Shelf:</span>
+                              <span className="ml-1 font-medium text-gray-700 dark:text-gray-300">{product.shelfStock}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">WIP:</span>
+                              <span className="ml-1 font-medium text-gray-700 dark:text-gray-300">{product.wipStock}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Pending:</span>
+                              <span className="ml-1 font-medium text-orange-600">{product.pendingDemand}</span>
+                            </div>
+                            <div>
+                              <span className="text-gray-500">Avg/day:</span>
+                              <span className="ml-1 font-medium text-gray-700 dark:text-gray-300">{product.avgDailySales.toFixed(1)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className={`text-lg font-bold ${product.netPosition < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                            {product.netPosition > 0 ? '+' : ''}{product.netPosition}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {forecastDays}d forecast: {product.forecastDemand}
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            ~{product.daysOfStock === 999 ? '∞' : product.daysOfStock}d stock
+                          </p>
+                        </div>
                       </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                        {product.productName}
-                      </p>
-                      <p className="text-xs text-gray-500">All sizes & channels</p>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-bold text-gray-900 dark:text-white">
-                        {product.quantity.toLocaleString()} sold
-                      </p>
-                      <p className="text-xs text-purple-600 dark:text-purple-400 flex items-center justify-end gap-1">
-                        <TrendingUp className="w-3 h-3" />
-                        {product.forecast.toLocaleString()} forecast
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>
