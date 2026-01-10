@@ -790,70 +790,92 @@ export function PredictionsDashboard() {
           </div>
         </div>
         
-        <div className="bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 rounded-lg p-4 border border-purple-100 dark:border-purple-800/50">
-          <div className="space-y-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            {/* Current DateTime */}
-            <p>
-              <span className="text-purple-600 dark:text-purple-400 font-medium">Based on current date </span>
-              <span className="font-semibold text-gray-900 dark:text-white">
-                ({format(new Date(), 'EEEE, d MMM, HH:mm')})
-              </span>
-              <span>, you have </span>
-              <button 
-                onClick={() => setActiveTab('dashboard')}
-                className="font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-              >
-                {orderStats.currentOrders} orders
-              </button>
-              <span>, with </span>
-              <button 
-                onClick={() => {
-                  setActiveTab('dashboard');
-                  setOrderStatusFilter('pending');
-                }}
-                className="font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
-              >
-                {dashboardOrders?.summary.pendingOrders || 0} pending orders
-              </button>
-              <span> and </span>
-              <button 
-                onClick={() => {
-                  setActiveTab('dashboard');
-                  setOrderAvailabilityFilter('no_stock');
-                }}
-                className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-              >
-                {orderStats.noStockOrders} orders with no stock
-              </button>
-              <span>.</span>
-            </p>
-            
-            {/* Stock Analysis */}
-            <p>
-              <span>Based on your data on </span>
-              <button 
-                onClick={() => setActiveTab('inventory')}
-                className="font-medium text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
-              >
-                WIP
-              </button>
-              <span> and </span>
-              <button 
-                onClick={() => setActiveTab('shelf')}
-                className="font-medium text-green-600 dark:text-green-400 hover:underline cursor-pointer"
-              >
-                Shelf
-              </button>
-              <span>, looking at your current orders you have </span>
-              <button 
-                onClick={() => {
-                  setActiveTab('shelf');
-                  setShelfRestockFilter(true);
-                }}
-                className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-              >
+        <div className="space-y-3">
+          {/* Greeting Message */}
+          <div className="flex gap-3">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <div className="flex-1 bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-md px-4 py-3">
+              <p className="text-sm text-gray-700 dark:text-gray-300">
+                <span className="text-gray-500 dark:text-gray-400">
+                  {format(new Date(), 'EEEE, d MMM, HH:mm')}
+                </span>
+                <span className="mx-2">•</span>
+                <span>Hey! Here's your quick inventory summary:</span>
+              </p>
+            </div>
+          </div>
+
+          {/* Orders Summary */}
+          <div className="flex gap-3">
+            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center shrink-0">
+              <ShoppingCart className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div className="flex-1 bg-blue-50 dark:bg-blue-900/20 rounded-2xl rounded-tl-md px-4 py-3 border border-blue-100 dark:border-blue-800/50">
+              <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                <span>You have </span>
+                <button 
+                  onClick={() => setActiveTab('dashboard')}
+                  className="font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  {orderStats.currentOrders} orders
+                </button>
+                <span> right now — </span>
+                <button 
+                  onClick={() => {
+                    setActiveTab('dashboard');
+                    setOrderStatusFilter('pending');
+                  }}
+                  className="font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                >
+                  {dashboardOrders?.summary.pendingOrders || 0} pending
+                </button>
+                {orderStats.noStockOrders > 0 ? (
+                  <>
+                    <span> and </span>
+                    <button 
+                      onClick={() => {
+                        setActiveTab('dashboard');
+                        setOrderAvailabilityFilter('no_stock');
+                      }}
+                      className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                    >
+                      {orderStats.noStockOrders} need attention
+                    </button>
+                    <span> (no stock available).</span>
+                  </>
+                ) : (
+                  <span>. All orders have stock ready!</span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Stock Status */}
+          <div className="flex gap-3">
+            <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/50 flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4 text-green-600 dark:text-green-400" />
+            </div>
+            <div className="flex-1 bg-green-50 dark:bg-green-900/20 rounded-2xl rounded-tl-md px-4 py-3 border border-green-100 dark:border-green-800/50">
+              <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                <span>Looking at your </span>
+                <button 
+                  onClick={() => setActiveTab('inventory')}
+                  className="font-medium text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                >
+                  WIP
+                </button>
+                <span> and </span>
+                <button 
+                  onClick={() => setActiveTab('shelf')}
+                  className="font-medium text-green-600 dark:text-green-400 hover:underline cursor-pointer"
+                >
+                  Shelf
+                </button>
+                <span> inventory, </span>
                 {(() => {
-                  if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) return 0;
+                  if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) return <span>loading...</span>;
                   const productsWithNoStock = new Set<string>();
                   dashboardOrders.orders.forEach(order => {
                     order.items.forEach(item => {
@@ -870,16 +892,38 @@ export function PredictionsDashboard() {
                       }
                     });
                   });
-                  return productsWithNoStock.size;
-                })()} products
-              </button>
-              <span> that have no stocks on both WIP and Shelf.</span>
-            </p>
-            
-            {/* Restock Recommendations - Based on Pending Orders */}
-            <p>
-              <span className="text-purple-600 dark:text-purple-400 font-medium">Based on your pending orders</span>
-              <span>, you need to urgently produce </span>
+                  const count = productsWithNoStock.size;
+                  if (count === 0) {
+                    return <span className="text-green-600 dark:text-green-400 font-medium">all your order items are covered!</span>;
+                  }
+                  return (
+                    <>
+                      <button 
+                        onClick={() => {
+                          setActiveTab('shelf');
+                          setShelfRestockFilter(true);
+                        }}
+                        className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                      >
+                        {count} products
+                      </button>
+                      <span> have zero stock anywhere.</span>
+                    </>
+                  );
+                })()}
+              </p>
+            </div>
+          </div>
+
+          {/* Production Recommendations */}
+          <div className="flex gap-3">
+            <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            </div>
+            <div className="flex-1 bg-purple-50 dark:bg-purple-900/20 rounded-2xl rounded-tl-md px-4 py-3 border border-purple-100 dark:border-purple-800/50">
+              <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                <span className="font-medium text-purple-600 dark:text-purple-400">Production priority:</span>
+                <span> </span>
               {(() => {
                 if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) {
                   return <span className="text-gray-500">loading recommendations...</span>;
@@ -1007,10 +1051,12 @@ export function PredictionsDashboard() {
                       {pendingOrders.length} pending orders
                     </button>
                     <span>:</span>
-                    <span className="block mt-2 space-y-1">
+                    <span className="block mt-2 space-y-1.5">
                       {urgentNeeds.map((need, idx) => (
-                        <span key={idx} className="flex items-center gap-1 flex-wrap">
-                          <span className="text-red-500 dark:text-red-400">•</span>
+                        <span key={idx} className="flex items-center gap-2 text-sm bg-white/50 dark:bg-gray-900/30 rounded-lg px-2 py-1.5">
+                          <span className="w-5 h-5 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-xs font-bold text-red-600 dark:text-red-400 shrink-0">
+                            {idx + 1}
+                          </span>
                           <button 
                             onClick={() => {
                               setActiveTab('shelf');
@@ -1020,10 +1066,10 @@ export function PredictionsDashboard() {
                           >
                             {need.product}
                           </button>
-                          <span className="text-gray-500">({need.size})</span>
-                          <span className="text-red-600 dark:text-red-400 font-bold">+{need.deficit}</span>
-                          <span className="text-gray-400 text-xs">
-                            (need {need.pendingDemand}, have {need.shelfQty} shelf + {need.effectiveWipQty} WIP)
+                          <span className="text-gray-500 text-xs">({need.size})</span>
+                          <span className="ml-auto text-red-600 dark:text-red-400 font-bold">+{need.deficit}</span>
+                          <span className="text-gray-400 text-xs hidden sm:inline">
+                            ({need.shelfQty}+{need.effectiveWipQty} of {need.pendingDemand})
                           </span>
                         </span>
                       ))}
@@ -1031,7 +1077,8 @@ export function PredictionsDashboard() {
                   </>
                 );
               })()}
-            </p>
+              </p>
+            </div>
           </div>
         </div>
       </Card>
