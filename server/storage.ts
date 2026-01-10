@@ -10,6 +10,10 @@ import {
   channelOrders,
   channelProductSales,
   salesChannels,
+  orders,
+  orderItems,
+  wipInventory,
+  shelfInventory,
 
   type Material,
   type MaterialSku,
@@ -31,7 +35,14 @@ import {
   type DailyStockSummary,
   type InsertDailyStockSummary,
   type ChannelOrder,
-
+  type Order,
+  type OrderItem,
+  type WipInventory,
+  type ShelfInventory,
+  type InsertOrder,
+  type InsertOrderItem,
+  type InsertWipInventory,
+  type InsertShelfInventory,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, desc, asc, sql } from "drizzle-orm";
@@ -148,6 +159,79 @@ export interface IStorage {
       forecast: number;
     }[];
   }[]>;
+
+  // Dashboard methods
+  getOrders(startDate?: Date, endDate?: Date): Promise<{
+    orders: (Order & { 
+      items: { 
+        productSkuId: number;
+        productName: string;
+        size: string;
+        quantity: number;
+        unitPrice: number;
+      }[];
+    })[];
+    summary: {
+      totalOrders: number;
+      pendingOrders: number;
+      completedOrders: number;
+      totalRevenue: number;
+    };
+  }>;
+
+  getWipInventory(): Promise<{
+    items: {
+      id: number;
+      productId: number;
+      productName: string;
+      thumbnailUrl: string | null;
+      size: string;
+      sku: string;
+      quantity: number;
+      batchNumber: string | null;
+      startedAt: Date | null;
+      expectedCompletionAt: Date | null;
+    }[];
+    summary: {
+      totalItems: number;
+      totalQuantity: number;
+    };
+  }>;
+
+  getShelfInventory(): Promise<{
+    items: {
+      id: number;
+      productId: number;
+      productName: string;
+      thumbnailUrl: string | null;
+      size: string;
+      sku: string;
+      quantity: number;
+      location: string | null;
+      lastRestockedAt: Date | null;
+    }[];
+    summary: {
+      totalItems: number;
+      totalQuantity: number;
+    };
+  }>;
+
+  lookupProductLocation(productSkuId: number): Promise<{
+    productId: number;
+    productName: string;
+    size: string;
+    sku: string;
+    wipQuantity: number;
+    shelfQuantity: number;
+    pendingOrderQuantity: number;
+  } | null>;
+
+  createOrder(order: InsertOrder): Promise<Order>;
+  createOrderItem(item: InsertOrderItem): Promise<OrderItem>;
+  createWipInventory(item: InsertWipInventory): Promise<WipInventory>;
+  updateWipInventory(id: number, updates: Partial<InsertWipInventory>): Promise<WipInventory | undefined>;
+  createShelfInventory(item: InsertShelfInventory): Promise<ShelfInventory>;
+  updateShelfInventory(id: number, updates: Partial<InsertShelfInventory>): Promise<ShelfInventory | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -1520,6 +1604,242 @@ export class DatabaseStorage implements IStorage {
       products: productsWithForecast,
       summary: { totalQuantity, totalRevenue, totalForecast },
     };
+  }
+
+  // Dashboard methods implementation
+  async getOrders(startDate?: Date, endDate?: Date): Promise<{
+    orders: (Order & { 
+      items: { 
+        productSkuId: number;
+        productName: string;
+        size: string;
+        quantity: number;
+        unitPrice: number;
+      }[];
+    })[];
+    summary: {
+      totalOrders: number;
+      pendingOrders: number;
+      completedOrders: number;
+      totalRevenue: number;
+    };
+  }> {
+    let ordersQuery = db.select().from(orders).orderBy(desc(orders.orderDate));
+    
+    if (startDate && endDate) {
+      ordersQuery = db.select().from(orders)
+        .where(sql`${orders.orderDate} >= ${startDate} AND ${orders.orderDate} <= ${endDate}`)
+        .orderBy(desc(orders.orderDate));
+    } else if (startDate) {
+      ordersQuery = db.select().from(orders)
+        .where(sql`${orders.orderDate} >= ${startDate}`)
+        .orderBy(desc(orders.orderDate));
+    } else if (endDate) {
+      ordersQuery = db.select().from(orders)
+        .where(sql`${orders.orderDate} <= ${endDate}`)
+        .orderBy(desc(orders.orderDate));
+    }
+
+    const ordersResult = await ordersQuery;
+
+    const ordersWithItems = await Promise.all(
+      ordersResult.map(async (order) => {
+        const items = await db.select({
+          productSkuId: orderItems.productSkuId,
+          productName: products.name,
+          size: productSkus.size,
+          quantity: orderItems.quantity,
+          unitPrice: orderItems.unitPrice,
+        })
+        .from(orderItems)
+        .innerJoin(productSkus, eq(orderItems.productSkuId, productSkus.id))
+        .innerJoin(products, eq(productSkus.productId, products.id))
+        .where(eq(orderItems.orderId, order.id));
+
+        return { ...order, items };
+      })
+    );
+
+    const totalOrders = ordersResult.length;
+    const pendingOrders = ordersResult.filter(o => o.status === 'pending' || o.status === 'processing').length;
+    const completedOrders = ordersResult.filter(o => o.status === 'completed').length;
+    const totalRevenue = ordersResult.reduce((sum, o) => sum + o.totalAmount, 0);
+
+    return {
+      orders: ordersWithItems,
+      summary: { totalOrders, pendingOrders, completedOrders, totalRevenue },
+    };
+  }
+
+  async getWipInventory(): Promise<{
+    items: {
+      id: number;
+      productId: number;
+      productName: string;
+      thumbnailUrl: string | null;
+      size: string;
+      sku: string;
+      quantity: number;
+      batchNumber: string | null;
+      startedAt: Date | null;
+      expectedCompletionAt: Date | null;
+    }[];
+    summary: {
+      totalItems: number;
+      totalQuantity: number;
+    };
+  }> {
+    const result = await db.select({
+      id: wipInventory.id,
+      productId: products.id,
+      productName: products.name,
+      thumbnailUrl: products.thumbnailUrl,
+      size: productSkus.size,
+      sku: productSkus.sku,
+      quantity: wipInventory.quantity,
+      batchNumber: wipInventory.batchNumber,
+      startedAt: wipInventory.startedAt,
+      expectedCompletionAt: wipInventory.expectedCompletionAt,
+    })
+    .from(wipInventory)
+    .innerJoin(productSkus, eq(wipInventory.productSkuId, productSkus.id))
+    .innerJoin(products, eq(productSkus.productId, products.id))
+    .orderBy(desc(wipInventory.startedAt));
+
+    const totalItems = result.length;
+    const totalQuantity = result.reduce((sum, item) => sum + item.quantity, 0);
+
+    return {
+      items: result,
+      summary: { totalItems, totalQuantity },
+    };
+  }
+
+  async getShelfInventory(): Promise<{
+    items: {
+      id: number;
+      productId: number;
+      productName: string;
+      thumbnailUrl: string | null;
+      size: string;
+      sku: string;
+      quantity: number;
+      location: string | null;
+      lastRestockedAt: Date | null;
+    }[];
+    summary: {
+      totalItems: number;
+      totalQuantity: number;
+    };
+  }> {
+    const result = await db.select({
+      id: shelfInventory.id,
+      productId: products.id,
+      productName: products.name,
+      thumbnailUrl: products.thumbnailUrl,
+      size: productSkus.size,
+      sku: productSkus.sku,
+      quantity: shelfInventory.quantity,
+      location: shelfInventory.location,
+      lastRestockedAt: shelfInventory.lastRestockedAt,
+    })
+    .from(shelfInventory)
+    .innerJoin(productSkus, eq(shelfInventory.productSkuId, productSkus.id))
+    .innerJoin(products, eq(productSkus.productId, products.id))
+    .orderBy(products.name, productSkus.size);
+
+    const totalItems = result.length;
+    const totalQuantity = result.reduce((sum, item) => sum + item.quantity, 0);
+
+    return {
+      items: result,
+      summary: { totalItems, totalQuantity },
+    };
+  }
+
+  async lookupProductLocation(productSkuId: number): Promise<{
+    productId: number;
+    productName: string;
+    size: string;
+    sku: string;
+    wipQuantity: number;
+    shelfQuantity: number;
+    pendingOrderQuantity: number;
+  } | null> {
+    const skuInfo = await db.select({
+      productId: products.id,
+      productName: products.name,
+      size: productSkus.size,
+      sku: productSkus.sku,
+    })
+    .from(productSkus)
+    .innerJoin(products, eq(productSkus.productId, products.id))
+    .where(eq(productSkus.id, productSkuId))
+    .limit(1);
+
+    if (skuInfo.length === 0) return null;
+
+    const wipResult = await db.select({
+      quantity: sql<number>`COALESCE(SUM(${wipInventory.quantity}), 0)`,
+    })
+    .from(wipInventory)
+    .where(eq(wipInventory.productSkuId, productSkuId));
+
+    const shelfResult = await db.select({
+      quantity: sql<number>`COALESCE(SUM(${shelfInventory.quantity}), 0)`,
+    })
+    .from(shelfInventory)
+    .where(eq(shelfInventory.productSkuId, productSkuId));
+
+    const pendingOrderResult = await db.select({
+      quantity: sql<number>`COALESCE(SUM(${orderItems.quantity}), 0)`,
+    })
+    .from(orderItems)
+    .innerJoin(orders, eq(orderItems.orderId, orders.id))
+    .where(sql`${orderItems.productSkuId} = ${productSkuId} AND ${orders.status} IN ('pending', 'processing')`);
+
+    return {
+      ...skuInfo[0],
+      wipQuantity: Number(wipResult[0]?.quantity || 0),
+      shelfQuantity: Number(shelfResult[0]?.quantity || 0),
+      pendingOrderQuantity: Number(pendingOrderResult[0]?.quantity || 0),
+    };
+  }
+
+  async createOrder(order: InsertOrder): Promise<Order> {
+    const [newOrder] = await db.insert(orders).values(order).returning();
+    return newOrder;
+  }
+
+  async createOrderItem(item: InsertOrderItem): Promise<OrderItem> {
+    const [newItem] = await db.insert(orderItems).values(item).returning();
+    return newItem;
+  }
+
+  async createWipInventory(item: InsertWipInventory): Promise<WipInventory> {
+    const [newItem] = await db.insert(wipInventory).values(item).returning();
+    return newItem;
+  }
+
+  async updateWipInventory(id: number, updates: Partial<InsertWipInventory>): Promise<WipInventory | undefined> {
+    const [updated] = await db.update(wipInventory)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(wipInventory.id, id))
+      .returning();
+    return updated;
+  }
+
+  async createShelfInventory(item: InsertShelfInventory): Promise<ShelfInventory> {
+    const [newItem] = await db.insert(shelfInventory).values(item).returning();
+    return newItem;
+  }
+
+  async updateShelfInventory(id: number, updates: Partial<InsertShelfInventory>): Promise<ShelfInventory | undefined> {
+    const [updated] = await db.update(shelfInventory)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(shelfInventory.id, id))
+      .returning();
+    return updated;
   }
 }
 

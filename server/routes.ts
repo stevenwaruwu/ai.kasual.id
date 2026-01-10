@@ -899,6 +899,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard API endpoints
+  app.get("/api/dashboard/orders", async (req, res) => {
+    try {
+      const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
+      const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+      const data = await storage.getOrders(startDate, endDate);
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      res.status(500).json({ error: "Failed to fetch orders" });
+    }
+  });
+
+  app.get("/api/dashboard/wip", async (req, res) => {
+    try {
+      const data = await storage.getWipInventory();
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching WIP inventory:", error);
+      res.status(500).json({ error: "Failed to fetch WIP inventory" });
+    }
+  });
+
+  app.get("/api/dashboard/shelf", async (req, res) => {
+    try {
+      const data = await storage.getShelfInventory();
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching shelf inventory:", error);
+      res.status(500).json({ error: "Failed to fetch shelf inventory" });
+    }
+  });
+
+  app.get("/api/dashboard/lookup/:productSkuId", async (req, res) => {
+    try {
+      const productSkuId = parseInt(req.params.productSkuId);
+      if (isNaN(productSkuId)) {
+        return res.status(400).json({ error: "Invalid product SKU ID" });
+      }
+      const data = await storage.lookupProductLocation(productSkuId);
+      if (!data) {
+        return res.status(404).json({ error: "Product SKU not found" });
+      }
+      res.json(data);
+    } catch (error) {
+      console.error("Error looking up product location:", error);
+      res.status(500).json({ error: "Failed to lookup product location" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
