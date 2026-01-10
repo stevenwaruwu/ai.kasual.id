@@ -876,62 +876,115 @@ export function PredictionsDashboard() {
               <span> that have no stocks on both WIP and Shelf.</span>
             </p>
             
-            {/* Restock Recommendations */}
+            {/* Restock Recommendations - Based on Pending Orders */}
             <p>
-              <span className="text-purple-600 dark:text-purple-400 font-medium">If you are planning to restock now</span>
-              <span>, consider </span>
+              <span className="text-purple-600 dark:text-purple-400 font-medium">Based on your pending orders</span>
+              <span>, you need to urgently produce </span>
               {(() => {
                 if (!dashboardOrders?.orders || !shelfData?.items || !wipData?.items) {
                   return <span className="text-gray-500">loading recommendations...</span>;
                 }
                 
-                const restockNeeds: Record<string, { product: string; size: string; qty: number }> = {};
+                // Filter only pending orders
+                const pendingOrders = dashboardOrders.orders.filter(o => o.status === 'pending');
                 
-                dashboardOrders.orders.forEach(order => {
+                if (pendingOrders.length === 0) {
+                  return <span className="text-green-600 dark:text-green-400 font-medium">no pending orders requiring immediate production!</span>;
+                }
+                
+                // WIP stage completion factors (how likely to be available soon)
+                const wipCompletionFactor: Record<string, number> = {
+                  'planning': 0.1,
+                  'cutting': 0.25,
+                  'sewing': 0.5,
+                  'finishing': 0.75,
+                  'done': 1.0
+                };
+                
+                // Calculate demand from pending orders
+                const productionNeeds: Record<string, { 
+                  product: string; 
+                  size: string; 
+                  pendingDemand: number;
+                  shelfQty: number;
+                  effectiveWipQty: number;
+                  deficit: number;
+                  pendingOrderCount: number;
+                }> = {};
+                
+                pendingOrders.forEach(order => {
                   order.items.forEach(item => {
-                    const shelfItem = shelfData.items.find(
-                      s => s.productName === item.productName && s.size === item.size
-                    );
-                    const wipItem = wipData.items.find(
-                      w => w.productName === item.productName && w.size === item.size
-                    );
-                    const shelfQty = shelfItem?.quantity || 0;
-                    const wipQty = wipItem?.quantity || 0;
-                    const totalAvailable = shelfQty + wipQty;
-                    
-                    if (totalAvailable < item.quantity) {
-                      const key = `${item.productName}-${item.size}`;
-                      const deficit = item.quantity - totalAvailable;
-                      if (!restockNeeds[key]) {
-                        restockNeeds[key] = { product: item.productName, size: item.size, qty: deficit };
-                      } else {
-                        restockNeeds[key].qty += deficit;
-                      }
+                    const key = `${item.productName}-${item.size}`;
+                    if (!productionNeeds[key]) {
+                      const shelfItem = shelfData.items.find(
+                        s => s.productName === item.productName && s.size === item.size
+                      );
+                      // Calculate effective WIP considering completion stages
+                      const wipItems = wipData.items.filter(
+                        w => w.productName === item.productName && w.size === item.size
+                      );
+                      const effectiveWip = wipItems.reduce((sum, w) => {
+                        const factor = wipCompletionFactor[w.process || 'planning'] || 0.1;
+                        return sum + (w.quantity * factor);
+                      }, 0);
+                      
+                      productionNeeds[key] = {
+                        product: item.productName,
+                        size: item.size,
+                        pendingDemand: 0,
+                        shelfQty: shelfItem?.quantity || 0,
+                        effectiveWipQty: Math.floor(effectiveWip),
+                        deficit: 0,
+                        pendingOrderCount: 0
+                      };
                     }
+                    productionNeeds[key].pendingDemand += item.quantity;
+                    productionNeeds[key].pendingOrderCount += 1;
                   });
                 });
                 
-                const sortedNeeds = Object.values(restockNeeds)
-                  .sort((a, b) => b.qty - a.qty)
-                  .slice(0, 3);
+                // Calculate deficits
+                Object.values(productionNeeds).forEach(need => {
+                  const totalAvailable = need.shelfQty + need.effectiveWipQty;
+                  need.deficit = Math.max(need.pendingDemand - totalAvailable, 0);
+                });
                 
-                if (sortedNeeds.length === 0) {
-                  return <span className="text-green-600 dark:text-green-400 font-medium">all products are sufficiently stocked!</span>;
+                // Sort by deficit (urgency) and filter items needing production
+                const urgentNeeds = Object.values(productionNeeds)
+                  .filter(n => n.deficit > 0)
+                  .sort((a, b) => b.deficit - a.deficit)
+                  .slice(0, 5);
+                
+                if (urgentNeeds.length === 0) {
+                  return (
+                    <>
+                      <span className="text-green-600 dark:text-green-400 font-medium">all </span>
+                      <button 
+                        onClick={() => {
+                          setActiveTab('dashboard');
+                          setOrderStatusFilter('pending');
+                        }}
+                        className="font-bold text-green-600 dark:text-green-400 hover:underline cursor-pointer"
+                      >
+                        {pendingOrders.length} pending orders
+                      </button>
+                      <span className="text-green-600 dark:text-green-400 font-medium"> are covered by current stock!</span>
+                    </>
+                  );
                 }
                 
-                const totalQty = sortedNeeds.reduce((sum, item) => sum + item.qty, 0);
-                const productCount = sortedNeeds.length;
+                const totalDeficit = urgentNeeds.reduce((sum, n) => sum + n.deficit, 0);
+                const productCount = urgentNeeds.length;
                 
                 return (
                   <>
                     <button 
                       onClick={() => {
-                        setActiveTab('shelf');
-                        setShelfRestockFilter(true);
+                        setActiveTab('inventory');
                       }}
-                      className="font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+                      className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
-                      {totalQty} quantity
+                      {totalDeficit} units
                     </button>
                     <span> for </span>
                     <button 
@@ -939,27 +992,42 @@ export function PredictionsDashboard() {
                         setActiveTab('shelf');
                         setShelfRestockFilter(true);
                       }}
-                      className="font-bold text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+                      className="font-bold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {productCount} products
                     </button>
-                    <span>: </span>
-                    {sortedNeeds.map((item, idx) => (
-                      <span key={idx}>
-                        <button 
-                          onClick={() => {
-                            setActiveTab('shelf');
-                            setShelfSearchQuery(item.product);
-                          }}
-                          className="font-medium hover:underline cursor-pointer"
-                        >
-                          {item.product}
-                        </button>
-                        <span className="text-gray-500"> ({item.size})</span>
-                        <span className="text-purple-600 dark:text-purple-400"> ×{item.qty}</span>
-                        {idx < sortedNeeds.length - 1 && <span>, </span>}
-                      </span>
-                    ))}
+                    <span> to fulfill </span>
+                    <button 
+                      onClick={() => {
+                        setActiveTab('dashboard');
+                        setOrderStatusFilter('pending');
+                      }}
+                      className="font-bold text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
+                    >
+                      {pendingOrders.length} pending orders
+                    </button>
+                    <span>:</span>
+                    <span className="block mt-2 space-y-1">
+                      {urgentNeeds.map((need, idx) => (
+                        <span key={idx} className="flex items-center gap-1 flex-wrap">
+                          <span className="text-red-500 dark:text-red-400">•</span>
+                          <button 
+                            onClick={() => {
+                              setActiveTab('shelf');
+                              setShelfSearchQuery(need.product);
+                            }}
+                            className="font-medium hover:underline cursor-pointer"
+                          >
+                            {need.product}
+                          </button>
+                          <span className="text-gray-500">({need.size})</span>
+                          <span className="text-red-600 dark:text-red-400 font-bold">+{need.deficit}</span>
+                          <span className="text-gray-400 text-xs">
+                            (need {need.pendingDemand}, have {need.shelfQty} shelf + {need.effectiveWipQty} WIP)
+                          </span>
+                        </span>
+                      ))}
+                    </span>
                   </>
                 );
               })()}
