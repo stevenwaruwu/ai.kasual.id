@@ -773,7 +773,7 @@ export function PredictionsDashboard() {
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex items-center justify-center gap-1.5 px-2">
             <BarChart3 className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline text-xs">Dashboard</span>
@@ -785,10 +785,6 @@ export function PredictionsDashboard() {
           <TabsTrigger value="shelf" data-testid="tab-shelf" className="flex items-center justify-center gap-1.5 px-2">
             <Layers className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline text-xs">Shelf</span>
-          </TabsTrigger>
-          <TabsTrigger value="restock" data-testid="tab-restock" className="flex items-center justify-center gap-1.5 px-2">
-            <ShoppingCart className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline text-xs">Restock</span>
           </TabsTrigger>
           <TabsTrigger value="movements" data-testid="tab-movements" className="flex items-center justify-center gap-1.5 px-2">
             <ArrowUpDown className="w-4 h-4 shrink-0" />
@@ -1597,130 +1593,6 @@ export function PredictionsDashboard() {
                   No products match your search
                 </Card>
               )}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="restock" className="space-y-4 mt-4">
-          {restockLoading ? (
-            <Card className="p-8 text-center">
-              <RefreshCw className="w-12 h-12 mx-auto text-gray-400 mb-4 animate-spin" />
-              <p className="text-gray-600 dark:text-gray-400">Loading restock data...</p>
-            </Card>
-          ) : productRestockData.length === 0 ? (
-            <Card className="p-8 text-center">
-              <Package className="w-12 h-12 mx-auto text-gray-400 mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                No Products Found
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                Add products and stock movements to see restock recommendations
-              </p>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {productRestockData.map((product) => (
-                <Card 
-                  key={product.productId} 
-                  className="p-4 hover:shadow-md transition-shadow"
-                  data-testid={`card-restock-${product.productId}`}
-                >
-                  <div className="flex items-start gap-4">
-                    {product.thumbnailUrl ? (
-                      <img 
-                        src={product.thumbnailUrl} 
-                        alt={product.productName}
-                        className="w-16 h-16 rounded-lg object-cover shrink-0"
-                        data-testid={`img-product-${product.productId}`}
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
-                        <Package className="w-8 h-8 text-gray-400" />
-                      </div>
-                    )}
-                    
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-semibold text-gray-900 dark:text-white text-lg">
-                            {product.productName}
-                          </h4>
-                          <Badge 
-                            variant={product.priority === 'critical' ? 'destructive' : product.priority === 'low' ? 'secondary' : 'outline'}
-                            data-testid={`badge-priority-${product.productId}`}
-                          >
-                            {product.priority === 'critical' ? 'Critical' : product.priority === 'low' ? 'Low Stock' : 'Normal'}
-                          </Badge>
-                          <span className="text-sm text-gray-500 dark:text-gray-400">
-                            Total: {product.totalCurrentStock} units
-                          </span>
-                          {product.totalRestockQty > 0 && (
-                            <Badge variant="default" className="bg-green-600">
-                              +{product.totalRestockQty} needed
-                            </Badge>
-                          )}
-                        </div>
-                        {(product.priority === 'critical' || product.priority === 'low' || product.totalRestockQty > 0) && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full sm:w-auto sm:ml-auto border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20"
-                            onClick={() => {
-                              const sizesNeedingRestock = product.sizes
-                                .filter(s => s.restockQty > 0)
-                                .map(s => `${s.size}: +${s.restockQty}`)
-                                .join(', ');
-                              toast({
-                                title: "Team Notified",
-                                description: `Restock alert sent for ${product.productName}. ${sizesNeedingRestock ? `Sizes needed: ${sizesNeedingRestock}` : 'AI predicts low stock soon.'}`,
-                              });
-                            }}
-                            data-testid={`button-notify-${product.productId}`}
-                          >
-                            <Bell className="w-4 h-4 mr-1" />
-                            Notify Team
-                          </Button>
-                        )}
-                      </div>
-                      
-                      <div className="grid grid-cols-5 gap-2">
-                        {['S', 'M', 'L', 'XL', 'XXL'].map((size) => {
-                          const sizeData = product.sizes.find(s => s.size === size);
-                          return (
-                            <div 
-                              key={size}
-                              className={`rounded-lg p-3 text-center ${
-                                sizeData ? 'bg-gray-50 dark:bg-gray-800/50' : 'bg-gray-100/50 dark:bg-gray-900/30'
-                              }`}
-                              data-testid={`size-${product.productId}-${size}`}
-                            >
-                              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{size}</p>
-                              {sizeData ? (
-                                <>
-                                  <p className={`font-bold text-lg ${
-                                    sizeData.currentStock < 20 ? 'text-red-600' : 
-                                    sizeData.currentStock < 50 ? 'text-orange-600' : 
-                                    'text-gray-900 dark:text-white'
-                                  }`}>
-                                    {sizeData.currentStock}
-                                  </p>
-                                  {sizeData.restockQty > 0 && (
-                                    <p className="text-xs text-green-600 dark:text-green-400 font-medium">
-                                      +{sizeData.restockQty}
-                                    </p>
-                                  )}
-                                </>
-                              ) : (
-                                <p className="text-gray-400 dark:text-gray-600 text-sm">-</p>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
             </div>
           )}
         </TabsContent>
