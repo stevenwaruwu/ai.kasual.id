@@ -801,6 +801,8 @@ export function PredictionsDashboard() {
               <span>, you have </span>
               <span className="font-bold text-blue-600 dark:text-blue-400">{orderStats.currentOrders}</span>
               <span> orders, with </span>
+              <span className="font-bold text-orange-600 dark:text-orange-400">{dashboardOrders?.summary.pendingOrders || 0}</span>
+              <span> pending orders and </span>
               <span className="font-bold text-red-600 dark:text-red-400">{orderStats.noStockOrders}</span>
               <span> orders with no stock.</span>
             </p>
