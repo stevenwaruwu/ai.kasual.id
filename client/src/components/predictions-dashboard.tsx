@@ -28,7 +28,8 @@ import {
   ClipboardList,
   LayoutGrid,
   List,
-  Download
+  Download,
+  Truck
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { useToast } from "@/hooks/use-toast";
@@ -202,6 +203,8 @@ interface DashboardWipResponse {
     sku: string;
     quantity: number;
     batchNumber: string | null;
+    productionType: string;
+    vendorName: string | null;
     startedAt: string | null;
     expectedCompletionAt: string | null;
     process?: WipProcess;
@@ -461,7 +464,9 @@ export function PredictionsDashboard() {
     const processes: WipProcess[] = ['planning', 'cutting', 'sewing', 'finishing', 'done'];
     const stats: Record<WipProcess, number> = { planning: 0, cutting: 0, sewing: 0, finishing: 0, done: 0 };
     
+    // Only count internal production items
     wipData.items.forEach((item, index) => {
+      if (item.productionType === 'external') return;
       const process = item.process || processes[index % 5];
       stats[process] += item.quantity;
     });
@@ -472,11 +477,31 @@ export function PredictionsDashboard() {
   const wipItemsWithProcess = useMemo(() => {
     if (!wipData?.items) return [];
     const processes: WipProcess[] = ['cutting', 'sewing', 'finishing', 'done'];
-    return wipData.items.map((item, index) => ({
-      ...item,
-      process: item.process || processes[index % 4]
-    }));
+    return wipData.items
+      .filter(item => item.productionType !== 'external')
+      .map((item, index) => ({
+        ...item,
+        process: item.process || processes[index % 4]
+      }));
   }, [wipData]);
+
+  const externalWipItems = useMemo(() => {
+    if (!wipData?.items) return [];
+    return wipData.items.filter(item => item.productionType === 'external');
+  }, [wipData]);
+
+  const externalWipStats = useMemo(() => {
+    const totalItems = externalWipItems.length;
+    const totalQuantity = externalWipItems.reduce((sum, item) => sum + item.quantity, 0);
+    const byVendor = externalWipItems.reduce((acc, item) => {
+      const vendor = item.vendorName || 'Unknown';
+      if (!acc[vendor]) acc[vendor] = { items: 0, quantity: 0 };
+      acc[vendor].items++;
+      acc[vendor].quantity += item.quantity;
+      return acc;
+    }, {} as Record<string, { items: number; quantity: number }>);
+    return { totalItems, totalQuantity, byVendor };
+  }, [externalWipItems]);
 
   const materialCategoryMap = useMemo(() => {
     const map = new Map<number, { category: string; skus: string[]; supplier?: string | null }>();
@@ -1682,7 +1707,7 @@ export function PredictionsDashboard() {
         </TabsContent>
 
         <TabsContent value="inventory" className="space-y-4 mt-4">
-          {/* WIP Inventory - Full Width */}
+          {/* Internal WIP Inventory */}
           <Card className="p-4">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
@@ -1690,9 +1715,9 @@ export function PredictionsDashboard() {
                   <Clock className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-900 dark:text-white">WIP (In Production)</h3>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">Internal Production</h3>
                   <p className="text-xs text-gray-500">
-                    {wipData?.summary.totalItems || 0} items | {wipData?.summary.totalQuantity || 0} units
+                    {wipItemsWithProcess.length} items | {wipItemsWithProcess.reduce((sum, i) => sum + i.quantity, 0)} units
                   </p>
                 </div>
               </div>
@@ -1942,6 +1967,97 @@ export function PredictionsDashboard() {
                       </Card>
                     );
                   });
+                })()}
+              </div>
+            )}
+          </Card>
+
+          {/* External Production WIP */}
+          <Card className="p-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+                  <Truck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">External Production</h3>
+                  <p className="text-xs text-gray-500">
+                    {externalWipStats.totalItems} items | {externalWipStats.totalQuantity} units
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {externalWipItems.length === 0 ? (
+              <div className="h-32 flex flex-col items-center justify-center text-gray-500">
+                <Truck className="w-10 h-10 mb-2 text-gray-300" />
+                <p className="text-sm">No items in external production</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {(() => {
+                  // Group by product
+                  const productGroups = externalWipItems.reduce((acc, item) => {
+                    if (!acc[item.productId]) {
+                      acc[item.productId] = {
+                        productId: item.productId,
+                        productName: item.productName,
+                        thumbnailUrl: item.thumbnailUrl,
+                        vendorName: item.vendorName,
+                        totalQuantity: 0,
+                        batchNumber: item.batchNumber,
+                        expectedCompletionAt: item.expectedCompletionAt,
+                      };
+                    }
+                    acc[item.productId].totalQuantity += item.quantity;
+                    return acc;
+                  }, {} as Record<number, {
+                    productId: number;
+                    productName: string;
+                    thumbnailUrl: string | null;
+                    vendorName: string | null;
+                    totalQuantity: number;
+                    batchNumber: string | null;
+                    expectedCompletionAt: string | null;
+                  }>);
+
+                  return Object.values(productGroups).map((product) => (
+                    <div 
+                      key={product.productId}
+                      className="flex items-center gap-3 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border-l-4 border-indigo-500"
+                    >
+                      {product.thumbnailUrl ? (
+                        <img src={product.thumbnailUrl} alt={product.productName} className="w-12 h-12 rounded-lg object-cover" />
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
+                          <Package className="w-6 h-6 text-gray-400" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-semibold text-gray-900 dark:text-white truncate">{product.productName}</h4>
+                        <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                          {product.vendorName && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-full">
+                              <Truck className="w-3 h-3" />
+                              {product.vendorName}
+                            </span>
+                          )}
+                          {product.batchNumber && (
+                            <span className="text-gray-400">#{product.batchNumber}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{product.totalQuantity}</p>
+                        <p className="text-xs text-gray-500">units</p>
+                        {product.expectedCompletionAt && (
+                          <p className="text-xs text-gray-400 mt-1">
+                            ETA: {format(new Date(product.expectedCompletionAt), 'MMM d')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ));
                 })()}
               </div>
             )}

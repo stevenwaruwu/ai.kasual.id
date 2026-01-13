@@ -387,6 +387,8 @@ export const wipInventory = pgTable("wip_inventory", {
   productSkuId: integer("product_sku_id").references(() => productSkus.id).notNull(),
   quantity: integer("quantity").notNull().default(0),
   batchNumber: varchar("batch_number", { length: 50 }),
+  productionType: varchar("production_type", { length: 20 }).notNull().default("internal"), // internal or external
+  vendorName: varchar("vendor_name", { length: 100 }), // for external production
   startedAt: timestamp("started_at").defaultNow(),
   expectedCompletionAt: timestamp("expected_completion_at"),
   notes: text("notes"),

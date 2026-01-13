@@ -189,6 +189,8 @@ export interface IStorage {
       sku: string;
       quantity: number;
       batchNumber: string | null;
+      productionType: string;
+      vendorName: string | null;
       startedAt: Date | null;
       expectedCompletionAt: Date | null;
     }[];
@@ -1681,6 +1683,8 @@ export class DatabaseStorage implements IStorage {
       sku: string;
       quantity: number;
       batchNumber: string | null;
+      productionType: string;
+      vendorName: string | null;
       startedAt: Date | null;
       expectedCompletionAt: Date | null;
     }[];
@@ -1698,6 +1702,8 @@ export class DatabaseStorage implements IStorage {
       sku: productSkus.sku,
       quantity: wipInventory.quantity,
       batchNumber: wipInventory.batchNumber,
+      productionType: wipInventory.productionType,
+      vendorName: wipInventory.vendorName,
       startedAt: wipInventory.startedAt,
       expectedCompletionAt: wipInventory.expectedCompletionAt,
     })
